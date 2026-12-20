@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wochenbericht</title>
+<meta name="theme-color" content="#0f6b78">
+<meta name="description" content="Wochenbericht: berufliche und private Tätigkeiten erfassen, Bericht als PDF, Sicherung in Google Drive.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: eine Spalte, max. 720px. Petrol = beruflich, Pflaume = privat; die Farbe trägt den Bereich durch Formular, Liste und PDF. */
+:root{--bg:#eef1f2;--surface:#ffffff;--ink:#16262b;--muted:#5c6f75;--line:#d5dcde;--accent:#0f6b78;--private:#8a4b7a;--on-area:#ffffff;--danger:#b3362b;
+--display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1719;--surface:#18252a;--ink:#e6eef0;--muted:#93a6ac;--line:#2b3b40;--accent:#4fb6c4;--private:#cf93c0;--on-area:#08191c;--danger:#ef8a7f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1719;--surface:#18252a;--ink:#e6eef0;--muted:#93a6ac;--line:#2b3b40;--accent:#4fb6c4;--private:#cf93c0;--on-area:#08191c;--danger:#ef8a7f}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body)}
+main{max-width:720px;margin:0 auto;padding:0 16px 96px;display:flex;flex-direction:column;gap:20px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+[data-area="b"]{--area:var(--accent)}
+[data-area="p"]{--area:var(--private)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:500}
+.btn.primary{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
+.note{color:var(--muted);font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto;padding:14px 16px 6px}
+.brand{font:700 22px/1.1 var(--display);letter-spacing:-.01em;margin:0;flex:1}
+.sync{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;min-height:36px;font-size:13px;color:var(--muted);min-width:0;flex:0 1 auto}
+.top .brand{flex:1 0 auto}
+@media (max-width:480px){.brand{font-size:19px}.top{gap:8px}}
+.sync span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.sync[data-s="ok"] .dot{background:#2f8f5b}
+.sync[data-s="busy"] .dot{background:var(--accent);animation:pulse 1s ease-in-out infinite alternate}
+.sync[data-s="err"]{border-color:var(--danger);color:var(--danger)}
+.sync[data-s="err"] .dot{background:var(--danger)}
+@keyframes pulse{to{opacity:.25}}
+.gear{order:3;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ink);flex:none}
+.top .sync{order:2}
+</style>
+<header class="top">
+  <h1 class="brand">Wochenbericht</h1>
+  <button class="gear" id="btn-gear" type="button" aria-label="Persönliche Angaben" title="Persönliche Angaben">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+  </button>
+  <button class="sync" id="sync-chip" type="button" data-s="busy" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="sync-text">Verbinde mit Drive …</span></button>
+</header>
+
+<main>
+
+<style>
+.login{display:flex;flex-direction:column;gap:10px;border-left:4px solid var(--accent)}
+.login h2{font:700 17px/1.2 var(--display);margin:0}
+.gbtn{display:inline-flex;align-items:center;gap:10px;align-self:flex-start}
+</style>
+<section class="card login" id="login-card" hidden>
+  <h2 id="login-title">Mit Google anmelden</h2>
+  <p class="note" id="login-text">Melde Dich mit Deinem Google-Konto an. Deine Einträge werden dann bei jeder Änderung in Deinem Google Drive gesichert, im Ordner „Wochenbericht (App)“. Die App sieht nur die Dateien, die sie selbst anlegt.</p>
+  <button class="btn primary gbtn" id="btn-login" type="button">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+    <span id="btn-login-label">Mit Google anmelden</span>
+  </button>
+</section>
+
+<style>
+.week{display:flex;align-items:center;gap:8px}
+.week .nav{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
+.week .label{flex:1;min-width:0;text-align:center}
+.week .kw{font:700 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.week .range{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.week .today{min-height:44px;padding:0 12px}
+</style>
+<section class="week" aria-label="Woche wählen">
+  <button class="nav" id="btn-prev" type="button" aria-label="Vorherige Woche">‹</button>
+  <div class="label" aria-live="polite">
+    <div class="kw" id="kw"></div>
+    <div class="range" id="range"></div>
+  </div>
+  <button class="nav" id="btn-next" type="button" aria-label="Nächste Woche">›</button>
+  <button class="btn today" id="btn-today" type="button">Heute</button>
+</section>
+
+<style>
+.form{display:flex;flex-direction:column;gap:14px}
+.form h2,.out h2{font:700 17px/1.2 var(--display);margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:9px 14px;min-height:42px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--area,var(--ink));color:var(--on-area,var(--surface))}
+.seg.neutral button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;min-height:38px;font-size:15px}
+.chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--on-area);font-weight:600}
+.chip.ghost{border-style:dashed;color:var(--muted)}
+.chip.del{border-color:var(--danger);color:var(--danger)}
+.linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
+.field label{font-size:13px;color:var(--muted);font-weight:500}
+.field input,.field textarea,#f-newcat{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;min-height:44px;width:100%}
+.textwrap{position:relative}
+.textwrap textarea{min-height:92px;resize:vertical;padding-right:56px;display:block}
+.mic{position:absolute;right:8px;bottom:8px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.mic[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
+.partial{color:var(--muted);font-style:italic;font-size:14px;min-height:0}
+.err{color:var(--danger);font-size:14px;margin:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions .primary{flex:1;min-width:180px}
+</style>
+<section class="card form" id="form" data-area="b" aria-labelledby="form-title">
+  <div class="row" style="justify-content:space-between">
+    <h2 id="form-title">Neue Tätigkeit</h2>
+    <div class="seg" id="seg-area" role="group" aria-label="Bereich">
+      <button type="button" data-area="b" aria-pressed="true">Beruflich</button>
+      <button type="button" data-area="p" aria-pressed="false">Privat</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="chips" id="chips" role="group" aria-label="Schnellauswahl Kategorie"></div>
+    <div class="row" id="newcat-row" hidden style="margin-top:8px">
+      <input id="f-newcat" type="text" maxlength="30" placeholder="Name der Kategorie" aria-label="Neue Kategorie" style="flex:1;min-width:150px">
+      <button class="btn" id="btn-newcat-ok" type="button">Hinzufügen</button>
+    </div>
+    <button class="linkbtn" id="btn-cat-edit" type="button">Kategorien bearbeiten</button>
+  </div>
+
+  <div class="field">
+    <label for="f-text">Was hast Du gemacht?</label>
+    <div class="textwrap">
+      <textarea id="f-text" rows="3" placeholder="z. B. Abstimmung zur Dienstplanung"></textarea>
+      <button class="mic" id="btn-mic" type="button" hidden aria-pressed="false" aria-label="Diktat starten">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+      </button>
+    </div>
+    <div class="partial" id="partial" aria-live="polite"></div>
+    <p class="note" id="mic-hint">Diktieren: Mikrofon-Taste auf der Tastatur Deines Handys antippen.</p>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label for="f-date">Datum</label>
+      <input id="f-date" type="date">
+    </div>
+    <div class="field">
+      <label for="f-dur">Dauer in Std. (optional)</label>
+      <input id="f-dur" type="text" inputmode="decimal" placeholder="1,5 oder 1:30" autocomplete="off">
+    </div>
+  </div>
+
+  <p class="err" id="form-err" role="alert" hidden></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-save" type="button">Eintrag speichern</button>
+    <button class="btn" id="btn-cancel" type="button" hidden>Abbrechen</button>
+  </div>
+</section>
+
+<style>
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.count{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.sample{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+#list{display:flex;flex-direction:column;gap:14px}
+.day h3{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font:700 15px/1.2 var(--display)}
+.day h3 .d{color:var(--muted);font:400 14px var(--body);font-variant-numeric:tabular-nums}
+.day h3 .now{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 7px}
+.day .none{color:var(--muted);font-size:14px;padding:2px 0 0 14px;border-left:2px solid var(--line)}
+.entries{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
+.entry{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--area);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.entry .txt{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.pill{color:var(--area);background:color-mix(in srgb,var(--area) 13%,transparent);border-radius:999px;padding:2px 9px;font-weight:600}
+.entry .dur{font-variant-numeric:tabular-nums}
+.entry .tag{border:1px dashed var(--line);border-radius:999px;padding:1px 8px}
+.entry .acts{margin-left:auto;display:flex;gap:12px}
+.entry .acts button{border:0;background:none;padding:4px 0;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+</style>
+<section aria-labelledby="list-title" style="display:flex;flex-direction:column;gap:12px">
+  <div class="listhead">
+    <div class="seg neutral" id="seg-filter" role="group" aria-label="Anzeige filtern">
+      <button type="button" data-filter="all" aria-pressed="true">Alle</button>
+      <button type="button" data-filter="b" aria-pressed="false">Beruflich</button>
+      <button type="button" data-filter="p" aria-pressed="false">Privat</button>
+    </div>
+    <span class="count" id="count"></span>
+  </div>
+  <h2 id="list-title" hidden>Einträge der Woche</h2>
+  <div class="sample" id="sample-banner" hidden>
+    <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
+    <button class="linkbtn" id="btn-sample-off" type="button">Beispiele entfernen</button>
+  </div>
+  <div id="list"></div>
+</section>
+
+<style>
+.out{display:flex;flex-direction:column;gap:12px}
+.out textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:14px}
+.sep{border:0;border-top:1px solid var(--line);margin:4px 0}
+.warn{color:var(--danger)}
+</style>
+<section class="card out" aria-labelledby="out-title">
+  <h2 id="out-title">Bericht ausgeben</h2>
+  <p class="note" id="out-scope"></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-preview" type="button">PDF-Vorschau</button>
+    <button class="btn" id="btn-pdf" type="button" hidden>PDF speichern</button>
+    <button class="btn" id="btn-copy" type="button">Als Text kopieren</button>
+  </div>
+  <p class="note" id="pdf-note">PDF-Export wird vorbereitet …</p>
+  <textarea id="report-text" readonly hidden aria-label="Bericht als Text"></textarea>
+
+  <hr class="sep">
+  <h2>Google Drive</h2>
+  <p class="note" id="acct-line">Nicht angemeldet.</p>
+  <p class="note" id="store-note">Jede Änderung wird sofort in Deinem Google Drive gesichert (Ordner „Wochenbericht (App)“, Datei „wochenbericht-daten.json“). Drive hebt ältere Fassungen automatisch auf. Handy und PC gleichen sich beim Öffnen ab.</p>
+  <p class="note" id="drive-detail"></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-sync" type="button">Jetzt mit Drive abgleichen</button>
+    <a class="btn" id="lnk-folder" hidden target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Ordner in Drive öffnen</a>
+    <button class="btn" id="btn-logout" type="button" hidden>Abmelden</button>
+  </div>
+
+  <hr class="sep">
+  <h2>Als App installieren</h2>
+  <p class="note" id="inst-note"><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. <b>iPhone (Safari):</b> Teilen-Symbol → „Zum Home-Bildschirm“. <b>PC (Chrome oder Edge):</b> Installieren-Symbol rechts in der Adressleiste. Danach startet die App mit eigenem Symbol und Fenster.</p>
+  <div class="actions">
+    <button class="btn" id="btn-install" type="button" hidden>App installieren</button>
+  </div>
+
+  <hr class="sep">
+  <h2>Datei-Sicherung</h2>
+  <div class="actions">
+    <button class="btn" id="btn-backup" type="button" hidden>Sicherung speichern</button>
+    <button class="btn" id="btn-restore" type="button">Sicherung laden</button>
+    <input id="f-restore" type="file" accept=".json,application/json,text/plain" hidden aria-label="Sicherungsdatei wählen">
+  </div>
+</section>
+
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:10}
+.toast button{border:0;background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+</style>
+<style>
+.sheet-bg{position:fixed;inset:0;background:rgba(10,20,24,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
+.sheet{background:var(--surface);color:var(--ink);border-radius:16px;width:100%;max-width:520px;padding:18px 16px;display:flex;flex-direction:column;gap:12px;margin:24px 0;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.sheet h2{font:700 19px/1.2 var(--display);margin:0}
+.sheet textarea{min-height:70px;resize:vertical}
+.sheet .row{gap:10px}
+.sheet .chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}
+.sheet .chk input{width:20px;height:20px;accent-color:var(--accent)}
+</style>
+<div class="sheet-bg" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 id="sheet-title">Persönliche Angaben</h2>
+    <p class="note">Erscheinen im Kopf des PDF-Berichts und werden mit Deinen Einträgen in Drive gesichert. Leere Felder bleiben im PDF weg.</p>
+    <div class="field"><label for="p-name">Name mit Titel</label><input id="p-name" type="text" maxlength="120" autocomplete="name" placeholder="z. B. Dr. Max Muster"></div>
+    <div class="field"><label for="p-role">Funktion</label><input id="p-role" type="text" maxlength="120" autocomplete="organization-title" placeholder="z. B. Geschäftsführer"></div>
+    <div class="field"><label for="p-org">Praxis / Unternehmen</label><input id="p-org" type="text" maxlength="160" autocomplete="organization"></div>
+    <div class="field"><label for="p-addr">Anschrift</label><textarea id="p-addr" maxlength="300" autocomplete="street-address" placeholder="Straße Nr.&#10;PLZ Ort"></textarea></div>
+    <div class="row">
+      <div class="field"><label for="p-phone">Telefon</label><input id="p-phone" type="tel" maxlength="60" autocomplete="tel"></div>
+      <div class="field"><label for="p-mail">E-Mail</label><input id="p-mail" type="email" maxlength="120" autocomplete="email"></div>
+    </div>
+    <div class="field"><label for="p-rcpt">Empfänger für Berichte per E-Mail (optional)</label><input id="p-rcpt" type="text" inputmode="email" maxlength="300" placeholder="name@beispiel.de, weitere mit Komma"></div>
+    <label class="chk"><input id="p-sign" type="checkbox"> Unterschriftszeile am Ende des PDFs</label>
+    <div class="actions">
+      <button class="btn primary" id="btn-prof-save" type="button">Speichern</button>
+      <button class="btn" id="btn-prof-cancel" type="button">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.pv-bg{position:fixed;inset:0;background:rgba(10,20,24,.6);z-index:25;display:flex;flex-direction:column}
+.pv-bar{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pv-bar h2{font:700 16px/1.2 var(--display);margin:0;flex:1;min-width:120px}
+.pv-bar .btn{min-height:40px;padding:8px 12px}
+.pv-pages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.pv-pages canvas{width:100%;max-width:760px;height:auto;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.35);border-radius:2px}
+.pv-msg{color:#fff;font-size:15px;text-align:center;max-width:420px;margin:40px auto}
+.mailbox{background:var(--surface);border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.mailbox ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.mailbox .actions{gap:8px}
+</style>
+<div class="pv-bg" id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pv-title">
+  <div class="pv-bar">
+    <h2 id="pv-title">PDF-Vorschau</h2>
+    <button class="btn primary" id="pv-mail" type="button">Teilen / E-Mail</button>
+    <button class="btn" id="pv-save" type="button" hidden>Speichern</button>
+    <button class="btn" id="pv-close" type="button">Schließen</button>
+  </div>
+  <div class="pv-pages" id="pv-pages"><p class="pv-msg">Vorschau wird erstellt …</p></div>
+  <div class="mailbox" id="mailbox" hidden>
+    <strong>Bericht per E-Mail senden</strong>
+    <ol>
+      <li>„PDF speichern“ tippen. Das PDF landet im Download-Ordner.</li>
+      <li>„E-Mail-App öffnen“: Empfänger, Betreff und Text sind eingetragen.</li>
+      <li>In der Mail über die Büroklammer das PDF aus „Downloads“ anhängen.</li>
+    </ol>
+    <div class="actions">
+      <button class="btn primary" id="mb-save" type="button">1. PDF speichern</button>
+      <a class="btn" id="mb-open" href="mailto:" style="text-decoration:none;display:inline-flex;align-items:center">2. E-Mail-App öffnen</a>
+      <button class="btn" id="mb-copy" type="button">Mail-Text kopieren</button>
+    </div>
+    <textarea id="mb-text" readonly hidden aria-label="Mail-Text" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font-size:14px"></textarea>
+    <p class="note" id="mb-note"></p>
+    <p class="note"><button class="linkbtn" id="mb-drive" type="button">PDF zusätzlich in Drive ablegen</button> <a id="mb-drivelink" hidden target="_blank" rel="noopener">In Drive öffnen</a></p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toast-msg"></span>
+  <button id="toast-act" type="button" hidden></button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+'use strict';
+let KEY = 'wochenbericht.v2.local';
+const DAYS = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const AREA = {b:'Beruflich', p:'Privat'};
+const DEFAULT_CATS = {
+  b:['Klinik','MVZ','Labor','DENTACARE','Verwaltung','Besprechung','Fortbildung'],
+  p:['Familie','Sport','Haushalt','Freunde','Reise','Sonstiges']
+};
+const $ = id => document.getElementById(id);
+
+/* ---------- Datum ---------- */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d, 12); };
+const today = () => iso(new Date());
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const mondayOf = s => addDays(s, -((parse(s).getDay()+6)%7));
+function isoWeek(s){
+  const d = parse(s), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return {week: Math.ceil(((t - y0)/864e5 + 1)/7), year: t.getUTCFullYear()};
+}
+const fmtShort = s => { const d = parse(s); return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'; };
+const fmtLong = s => fmtShort(s) + parse(s).getFullYear();
+const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
+
+/* ---------- Dauer ---------- */
+function parseDur(str){
+  str = String(str).trim();
+  if(!str) return null;
+  const m = str.match(/^(\d{1,2}):([0-5]\d)$/);
+  if(m) return (+m[1])*60 + (+m[2]) || NaN;
+  if(!/^\d{1,2}([.,]\d{1,2})?$/.test(str)) return NaN;
+  const n = parseFloat(str.replace(',','.'));
+  return n > 0 && n <= 24 ? Math.round(n*60) : NaN;
+}
+const fmtDur = min => min == null ? '' : Math.floor(min/60)+':'+pad(min%60)+' Std.';
+const durInput = min => min == null ? '' : Math.floor(min/60)+':'+pad(min%60);
+
+/* ---------- Speicher: Google Drive, lokal nur als Zwischenspeicher ---------- */
+const store = {entries:[], cats:{b:[...DEFAULT_CATS.b], p:[...DEFAULT_CATS.p]}, catsUpdated:0, deleted:{}, samplesDismissed:false,
+  profile:{}, profileUpdated:0,
+  dirty:false, lastFileId:null, lastSync:0};
+let storageOk = true;
+function cleanEntry(e){
+  if(!e || typeof e !== 'object' || !validDate(String(e.date||''))) return null;
+  const dur = Number.isFinite(e.dur) && e.dur > 0 ? Math.round(e.dur) : null;
+  const created = Number(e.created) || Date.now();
+  return {id:String(e.id || uid()), date:e.date, area:e.area === 'p' ? 'p' : 'b',
+    cat:e.cat ? String(e.cat).slice(0,30) : null, text:String(e.text||'').slice(0,4000), dur, created, updated:Number(e.updated) || created};
+}
+function cleanDeleted(d){
+  const out = {};
+  if(d && typeof d === 'object') for(const k in d){ const t = Number(d[k]); if(t > 0) out[String(k)] = t; }
+  return out;
+}
+const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt'];
+function cleanProfile(p){
+  const out = {};
+  if(p && typeof p === 'object'){
+    for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, k === 'addr' ? 300 : 160);
+    out.sign = !!p.sign;
+  }
+  return out;
+}
+function cleanCats(c){
+  const out = {};
+  for(const a of ['b','p']){
+    const list = Array.isArray(c && c[a]) ? c[a].map(x => String(x).trim().slice(0,30)).filter(Boolean) : DEFAULT_CATS[a];
+    out[a] = [...new Set(list)];
+  }
+  return out;
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return;
+    const o = JSON.parse(raw);
+    store.entries = (Array.isArray(o.entries) ? o.entries : []).map(cleanEntry).filter(Boolean);
+    store.cats = cleanCats(o.cats);
+    store.catsUpdated = Number(o.catsUpdated) || 0;
+    store.profile = cleanProfile(o.profile);
+    store.profileUpdated = Number(o.profileUpdated) || 0;
+    store.deleted = cleanDeleted(o.deleted);
+    store.samplesDismissed = !!o.samplesDismissed;
+    store.lastFileId = o.lastFileId || null;
+    store.lastSync = Number(o.lastSync) || 0;
+    store.dataFileId = o.dataFileId || null;
+    store.dataVersion = o.dataVersion || null;
+    /* Daten aus der ersten Version (ohne Drive) gelten als noch nicht gesichert */
+    store.dirty = o.v === 2 ? !!o.dirty : store.entries.length > 0;
+  }catch(e){ storageOk = false; }
+}
+function cache(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify({v:2, entries:store.entries, cats:store.cats, catsUpdated:store.catsUpdated, deleted:store.deleted,
+      profile:store.profile, profileUpdated:store.profileUpdated,
+      samplesDismissed:store.samplesDismissed, dirty:store.dirty, lastFileId:store.lastFileId, lastSync:store.lastSync, dataFileId:store.dataFileId, dataVersion:store.dataVersion}));
+    storageOk = true;
+  }catch(e){ storageOk = false; }
+}
+/* Jede inhaltliche Änderung: lokal merken und sofort nach Drive schreiben */
+function persist(){
+  store.dirty = true;
+  cache();
+  afterChange();
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+function samples(){
+  const m = mondayOf(today());
+  return [
+    {id:'s1', date:m, area:'b', cat:'Klinik', text:'Teambesprechung und Wochenplanung', dur:90, created:1, sample:true},
+    {id:'s2', date:m, area:'p', cat:'Sport', text:'Laufrunde am Abend', dur:45, created:2, sample:true},
+    {id:'s3', date:addDays(m,1), area:'b', cat:'MVZ', text:'Abstimmung zur Dienstplanung im Januar', dur:60, created:3, sample:true},
+    {id:'s4', date:addDays(m,2), area:'b', cat:'Labor', text:'Besprechung mit dem Laborteam', dur:75, created:4, sample:true},
+    {id:'s5', date:addDays(m,3), area:'p', cat:'Familie', text:'Gemeinsames Abendessen', dur:null, created:5, sample:true}
+  ];
+}
+const showingSamples = () => store.entries.length === 0 && !store.samplesDismissed;
+const allEntries = () => showingSamples() ? samples() : store.entries;
+
+/* ---------- Zustand der Ansicht ---------- */
+let weekStart = mondayOf(today());
+let filter = 'all';
+let draft = {date:today(), area:'b', cat:null, text:'', dur:'', editId:null};
+let catEdit = false;
+
+function weekData(){
+  const end = addDays(weekStart, 6);
+  const inWeek = allEntries().filter(e => e.date >= weekStart && e.date <= end && (filter === 'all' || e.area === filter));
+  const days = DAYS.map((name,i) => {
+    const date = addDays(weekStart, i);
+    return {name, date, entries: inWeek.filter(e => e.date === date).sort((a,b) => a.created - b.created)};
+  });
+  const {week, year} = isoWeek(weekStart);
+  return {week, year, start:weekStart, end, days, total:inWeek.length, minutes:inWeek.reduce((s,e) => s + (e.dur||0), 0),
+    filterLabel: filter === 'all' ? 'Beruflich und privat' : AREA[filter], sample:showingSamples()};
+}
+
+/* ---------- DOM-Helfer ---------- */
+function el(tag, props, ...kids){
+  const n = document.createElement(tag);
+  if(props) for(const k in props){
+    const v = props[k];
+    if(v == null || v === false) continue;
+    if(k === 'class') n.className = v;
+    else if(k === 'text') n.textContent = v;
+    else if(k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for(const c of kids.flat()) if(c != null) n.append(c);
+  return n;
+}
+let toastTimer = 0;
+function toast(msg, actLabel, act){
+  $('toast-msg').textContent = msg;
+  const b = $('toast-act');
+  b.hidden = !actLabel;
+  b.textContent = actLabel || '';
+  b.onclick = act ? () => { hideToast(); act(); } : null;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, actLabel ? 7000 : 3500);
+}
+function hideToast(){ $('toast').hidden = true; }
+
+/* ---------- Darstellung ---------- */
+function renderWeek(){
+  const w = weekData();
+  $('kw').textContent = 'KW ' + w.week + ' · ' + w.year;
+  $('range').textContent = fmtShort(w.start) + ' – ' + fmtLong(w.end);
+  $('btn-today').disabled = weekStart === mondayOf(today());
+}
+function renderChips(){
+  const form = $('form');
+  form.dataset.area = draft.area;
+  for(const b of $('seg-area').children) b.setAttribute('aria-pressed', String(b.dataset.area === draft.area));
+  const box = $('chips');
+  box.replaceChildren();
+  for(const cat of store.cats[draft.area]){
+    if(catEdit){
+      box.append(el('button', {type:'button', class:'chip del', 'aria-label':cat + ' entfernen', onclick:() => removeCat(cat)}, cat + ' ×'));
+    }else{
+      box.append(el('button', {type:'button', class:'chip', 'aria-pressed':String(draft.cat === cat),
+        onclick:() => { draft.cat = draft.cat === cat ? null : cat; renderChips(); }}, cat));
+    }
+  }
+  if(!catEdit) box.append(el('button', {type:'button', class:'chip ghost', onclick:() => {
+    $('newcat-row').hidden = false; $('f-newcat').focus();
+  }}, '+ Neu'));
+  $('btn-cat-edit').textContent = catEdit ? 'Fertig' : 'Kategorien bearbeiten';
+  $('form-title').textContent = draft.editId ? 'Eintrag ändern' : 'Neue Tätigkeit';
+  $('btn-save').textContent = draft.editId ? 'Änderung speichern' : 'Eintrag speichern';
+  $('btn-cancel').hidden = !draft.editId;
+}
+function fillFields(){
+  $('f-date').value = draft.date;
+  $('f-text').value = draft.text;
+  $('f-dur').value = draft.dur;
+}
+function readFields(){
+  draft.date = $('f-date').value;
+  draft.text = $('f-text').value;
+  draft.dur = $('f-dur').value;
+}
+function renderList(){
+  const w = weekData();
+  for(const b of $('seg-filter').children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+  $('count').textContent = (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.minutes ? ' · ' + fmtDur(w.minutes) : '');
+  $('sample-banner').hidden = !w.sample;
+  const t = today();
+  const list = $('list');
+  list.replaceChildren();
+  for(const d of w.days){
+    const head = el('h3', null, d.name, el('span', {class:'d', text:fmtShort(d.date)}), d.date === t ? el('span', {class:'now', text:'Heute'}) : null);
+    const body = d.entries.length
+      ? el('ul', {class:'entries'}, d.entries.map(entryNode))
+      : el('div', {class:'none', text:'Keine Einträge'});
+    list.append(el('div', {class:'day'}, head, body));
+  }
+  $('out-scope').textContent = 'KW ' + w.week + ' · ' + w.filterLabel + ' · ' + (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.sample ? ' (Beispieldaten)' : '');
+  $('report-text').hidden = true;
+}
+function entryNode(e){
+  const meta = el('div', {class:'meta'},
+    el('span', {class:'pill', text: e.cat ? AREA[e.area] + ' · ' + e.cat : AREA[e.area]}),
+    e.dur ? el('span', {class:'dur', text:fmtDur(e.dur)}) : null,
+    e.sample ? el('span', {class:'tag', text:'Beispiel'}) : null,
+    e.sample ? null : el('span', {class:'acts'},
+      el('button', {type:'button', onclick:() => startEdit(e.id)}, 'Bearbeiten'),
+      el('button', {type:'button', onclick:() => removeEntry(e.id)}, 'Löschen'))
+  );
+  return el('li', {class:'entry', 'data-area':e.area}, e.text ? el('p', {class:'txt', text:e.text}) : null, meta);
+}
+function renderStoreNote(){
+  const d = $('drive-detail');
+  const parts = [];
+  if(store.lastSync) parts.push('Letzter Abgleich: ' + fmtStamp(store.lastSync) + ' Uhr.');
+  if(store.dirty) parts.push('Es gibt Änderungen, die noch nicht in Drive liegen.');
+  if(!storageOk) parts.push('Dieser Browser hält keinen Zwischenspeicher; bitte die Drive-Sicherung abwarten, bevor Du die Seite schließt.');
+  d.textContent = parts.join(' ');
+  d.classList.toggle('warn', store.dirty && syncState === 'err');
+}
+const fmtStamp = ms => { const d = new Date(ms); return fmtShort(iso(d)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+function renderAll(){ renderWeek(); renderChips(); renderList(); renderStoreNote(); }
+
+/* ---------- Aktionen ---------- */
+function formError(msg){ const e = $('form-err'); e.textContent = msg || ''; e.hidden = !msg; }
+function saveEntry(){
+  readFields();
+  const text = draft.text.trim();
+  const dur = parseDur(draft.dur);
+  if(!validDate(draft.date)) return formError('Bitte ein Datum wählen.');
+  if(!text && !draft.cat) return formError('Bitte einen Text eingeben oder eine Kategorie wählen.');
+  if(Number.isNaN(dur)) return formError('Dauer in Stunden angeben, z. B. 1,5 oder 1:30.');
+  formError('');
+  if(showingSamples()) store.samplesDismissed = true;
+  const now = Date.now();
+  if(draft.editId){
+    const e = store.entries.find(x => x.id === draft.editId);
+    if(e) Object.assign(e, {date:draft.date, area:draft.area, cat:draft.cat, text, dur, updated:now});
+  }else{
+    store.entries.push({id:uid(), date:draft.date, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now});
+  }
+  persist();
+  weekStart = mondayOf(draft.date);
+  const wasEdit = !!draft.editId;
+  draft = {date:draft.date, area:draft.area, cat:null, text:'', dur:'', editId:null};
+  fillFields(); renderAll();
+  toast(wasEdit ? 'Änderung gespeichert.' : 'Eintrag gespeichert.');
+}
+function startEdit(id){
+  const e = store.entries.find(x => x.id === id);
+  if(!e) return;
+  draft = {date:e.date, area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), editId:id};
+  catEdit = false; formError('');
+  fillFields(); renderChips();
+  $('form').scrollIntoView({block:'start', behavior:'smooth'});
+  $('f-text').focus({preventScroll:true});
+}
+function cancelEdit(){
+  draft = {date:today(), area:draft.area, cat:null, text:'', dur:'', editId:null};
+  formError(''); fillFields(); renderChips();
+}
+function removeEntry(id){
+  const i = store.entries.findIndex(x => x.id === id);
+  if(i < 0) return;
+  const [gone] = store.entries.splice(i, 1);
+  store.deleted[id] = Date.now();
+  if(draft.editId === id) cancelEdit();
+  persist(); renderList();
+  toast('Eintrag gelöscht.', 'Rückgängig', () => {
+    delete store.deleted[id];
+    gone.updated = Date.now();
+    store.entries.push(gone); persist(); renderList();
+  });
+}
+function addCat(){
+  const name = $('f-newcat').value.trim();
+  if(!name) return;
+  const list = store.cats[draft.area];
+  if(!list.some(c => c.toLowerCase() === name.toLowerCase())) list.push(name);
+  draft.cat = list.find(c => c.toLowerCase() === name.toLowerCase());
+  $('f-newcat').value = ''; $('newcat-row').hidden = true;
+  store.catsUpdated = Date.now();
+  persist(); renderChips();
+}
+function removeCat(cat){
+  const list = store.cats[draft.area];
+  const i = list.indexOf(cat);
+  if(i < 0) return;
+  list.splice(i, 1);
+  if(draft.cat === cat) draft.cat = null;
+  store.catsUpdated = Date.now();
+  persist(); renderChips();
+  toast('Kategorie entfernt. Bestehende Einträge behalten sie.', 'Rückgängig', () => {
+    const l = store.cats[draft.area];
+    if(!l.includes(cat)) l.splice(Math.min(i, l.length), 0, cat);
+    store.catsUpdated = Date.now(); persist(); renderChips();
+  });
+}
+
+/* ---------- Bericht ---------- */
+function reportText(){
+  const w = weekData();
+  const P = store.profile || {};
+  const who = [P.name, P.role, P.org].filter(Boolean).join(' · ');
+  const lines = [];
+  if(who) lines.push(who);
+  if(who) lines.push('');
+  lines.push('Wochenbericht KW ' + w.week + '/' + w.year + ' (' + fmtLong(w.start) + ' – ' + fmtLong(w.end) + ')', w.filterLabel + (w.sample ? ' · Beispieldaten' : ''), '');
+  for(const d of w.days){
+    lines.push(d.name + ', ' + fmtShort(d.date));
+    if(!d.entries.length) lines.push('  –');
+    for(const e of d.entries){
+      const head = '[' + AREA[e.area] + (e.cat ? ' · ' + e.cat : '') + ']';
+      lines.push('  • ' + head + (e.text ? ' ' + e.text.replace(/\s*\n\s*/g, ' ') : '') + (e.dur ? ' (' + fmtDur(e.dur) + ')' : ''));
+    }
+    lines.push('');
+  }
+  return lines.join('\n').trimEnd() + '\n';
+}
+function copyReport(){
+  const text = reportText();
+  const fallback = () => {
+    const t = $('report-text');
+    t.value = text; t.hidden = false; t.focus(); t.select();
+    toast('Text markiert. Bitte von Hand kopieren.');
+  };
+  try{ navigator.clipboard.writeText(text).then(() => toast('Bericht kopiert.'), fallback); }
+  catch(e){ fallback(); }
+}
+function pdfSafe(s){
+  return String(s).replace(/[\u2018\u2019\u201A]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"').replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...').replace(/\u00A0/g, ' ').replace(/\u2022/g, '-').replace(/[^\x0A\x20-\x7E\u00A1-\u00FF]/g, '');
+}
+function buildPdf(JsPDF, w, createdOn){
+  const doc = new JsPDF({unit:'mm', format:'a4'});
+  const W = 210, H = 297, M = 18, LEFT = 40, DURW = 22;
+  const INK = [22,38,43], MUTED = [92,111,117], LINE = [213,220,222], COL = {b:[15,107,120], p:[138,75,122]};
+  const textW = W - 2*M - LEFT - DURW;
+  let y = M;
+  const need = h => { if(y + h > H - M - 8){ doc.addPage(); y = M; } };
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.setTextColor(...INK);
+  doc.text('Wochenbericht', M, y + 6);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...MUTED);
+  doc.text(pdfSafe('KW ' + w.week + '/' + w.year + '  |  ' + fmtLong(w.start) + ' - ' + fmtLong(w.end)), M, y + 13);
+  doc.text(pdfSafe(w.filterLabel + (w.sample ? '  |  Beispieldaten' : '')), M, y + 18.5);
+  const P = store.profile || {};
+  const right = [];
+  if(P.name) right.push({t:P.name, b:true});
+  if(P.role) right.push({t:P.role});
+  if(P.org) right.push({t:P.org});
+  for(const l of String(P.addr || '').split(/\n+/)) if(l.trim()) right.push({t:l.trim()});
+  const contact = [P.phone ? 'Tel. ' + P.phone : '', P.mail || ''].filter(Boolean);
+  for(const c of contact) right.push({t:c});
+  let ry = y + 5;
+  for(const r of right){
+    doc.setFont('helvetica', r.b ? 'bold' : 'normal'); doc.setFontSize(r.b ? 11 : 9.5); doc.setTextColor(...(r.b ? INK : MUTED));
+    const ls = doc.splitTextToSize(pdfSafe(r.t), 80);
+    doc.text(ls, W - M, ry, {align:'right'});
+    ry += ls.length * (r.b ? 5 : 4.4);
+  }
+  y = Math.max(y + 26, ry + 4);
+
+  for(const d of w.days){
+    need(16);
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
+    y += 6;
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...INK);
+    doc.text(pdfSafe(d.name), M, y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+    doc.text(fmtLong(d.date), W - M, y, {align:'right'});
+    y += 6;
+    if(!d.entries.length){
+      doc.setFontSize(10); doc.setTextColor(...MUTED);
+      doc.text('Keine Einträge', M + LEFT, y);
+      y += 7;
+      continue;
+    }
+    for(const e of d.entries){
+      doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+      const lines = doc.splitTextToSize(pdfSafe(e.text || e.cat || AREA[e.area]), textW);
+      doc.setFontSize(8.5);
+      const catLines = e.cat ? doc.splitTextToSize(pdfSafe(e.cat), LEFT - 6) : [];
+      const h = Math.max(lines.length * 4.9, 4.2 + catLines.length * 3.8) + 3.5;
+      need(h);
+      doc.setFillColor(...COL[e.area]); doc.rect(M, y - 3.2, 1.1, h - 3, 'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...COL[e.area]);
+      doc.text(AREA[e.area], M + 3.5, y);
+      doc.setFont('helvetica','normal'); doc.setTextColor(...MUTED);
+      if(catLines.length) doc.text(catLines, M + 3.5, y + 4, {lineHeightFactor:1.2});
+      doc.setFontSize(10.5); doc.setTextColor(...INK);
+      doc.text(lines, M + LEFT, y, {lineHeightFactor:1.3});
+      if(e.dur){ doc.setFontSize(9.5); doc.setTextColor(...MUTED); doc.text(fmtDur(e.dur), W - M, y, {align:'right'}); }
+      y += h;
+    }
+    y += 2;
+  }
+  need(12);
+  doc.setDrawColor(...LINE); doc.line(M, y, W - M, y);
+  y += 6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+  doc.text(pdfSafe((w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.minutes ? '  |  erfasste Dauer ' + fmtDur(w.minutes) : '')), M, y);
+  if(P.sign){
+    if(y + 32 > H - M - 8){ doc.addPage(); y = M; }
+    y += 26;
+    doc.setDrawColor(...MUTED); doc.setLineWidth(0.3);
+    doc.line(M, y, M + 60, y); doc.line(W - M - 75, y, W - M, y);
+    doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+    doc.text('Ort, Datum', M, y + 4.5);
+    doc.text(pdfSafe(P.name ? 'Unterschrift ' + P.name : 'Unterschrift'), W - M - 75, y + 4.5);
+  }
+
+  const pages = doc.getNumberOfPages();
+  for(let i = 1; i <= pages; i++){
+    doc.setPage(i); doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+    doc.text('Erstellt am ' + createdOn, M, H - 10);
+    doc.text('Seite ' + i + ' von ' + pages, W - M, H - 10, {align:'right'});
+  }
+  return doc;
+}
+/* ---------- Dateien speichern (normaler Browser-Download) ---------- */
+const downloads = {save: ({filename, data}) => new Promise(resolve => {
+  const blob = data instanceof Blob ? data : new Blob([data], {type: /\.pdf$/.test(filename) ? 'application/pdf' : 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  resolve({status:'saved'});
+})};
+function saveError(){ toast('Speichern hat nicht geklappt. Nutze „Als Text kopieren“.'); }
+function savePdf(){
+  if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
+  const w = weekData();
+  let blob;
+  try{ blob = buildPdf(window.jspdf.jsPDF, w, fmtLong(today())).output('blob'); }
+  catch(e){ return toast('PDF konnte nicht erzeugt werden.'); }
+  downloads.save({filename:pdfName(w), data:blob}).then(() => toast('PDF gespeichert (Download-Ordner).'), saveError);
+}
+
+/* ---------- Vorschau, Teilen, E-Mail ---------- */
+let pvBlob = null, pvWeek = null;
+function makePdfBlob(){
+  if(!(window.jspdf && window.jspdf.jsPDF)) throw new Error('jspdf');
+  const w = weekData();
+  return {w, blob: buildPdf(window.jspdf.jsPDF, w, fmtLong(today())).output('blob')};
+}
+const pdfName = w => 'Wochenbericht_' + w.year + '-KW' + pad(w.week) + '.pdf';
+async function openPreview(){
+  const pv = $('pv'), box = $('pv-pages');
+  pv.hidden = false; $('mailbox').hidden = true;
+  document.body.style.overflow = 'hidden';
+  box.replaceChildren(el('p', {class:'pv-msg', text:'Vorschau wird erstellt …'}));
+  $('pv-close').focus();
+  let made;
+  try{ made = makePdfBlob(); }catch(e){ box.replaceChildren(el('p', {class:'pv-msg', text:'PDF konnte nicht erzeugt werden. Bitte mit Internet neu öffnen.'})); return; }
+  pvBlob = made.blob; pvWeek = made.w;
+  $('pv-title').textContent = 'Vorschau KW ' + made.w.week + '/' + made.w.year;
+  const lib = window.pdfjsLib;
+  if(!lib){ box.replaceChildren(el('p', {class:'pv-msg', text:'Die Vorschau lässt sich gerade nicht anzeigen. Speichern und Teilen funktionieren trotzdem.'})); return; }
+  try{
+    lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await lib.getDocument({data: new Uint8Array(await pvBlob.arrayBuffer())}).promise;
+    const out = [];
+    const width = Math.min(760, (box.clientWidth || 760) - 32);
+    const ratio = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+    for(let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({scale:1});
+      const vp = page.getViewport({scale: width / base.width * ratio});
+      const c = el('canvas', {'aria-label':'Seite ' + i + ' von ' + pdf.numPages, role:'img'});
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      await page.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+      out.push(c);
+    }
+    if(!$('pv').hidden) box.replaceChildren(...out);
+  }catch(e){
+    box.replaceChildren(el('p', {class:'pv-msg', text:'Die Vorschau lässt sich gerade nicht anzeigen. Speichern und Teilen funktionieren trotzdem.'}));
+  }
+}
+function closePreview(){
+  $('pv').hidden = true; document.body.style.overflow = '';
+  $('pv-pages').replaceChildren(); pvBlob = null;
+  $('btn-preview').focus();
+}
+function savePvBlob(){
+  if(!pvBlob) return;
+  downloads.save({filename:pdfName(pvWeek), data:pvBlob}).then(() => toast('PDF gespeichert. Jetzt in der E-Mail anhängen.'), saveError);
+}
+function mailParts(w){
+  const P = store.profile || {};
+  const rcpt = String(P.rcpt || '').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const subject = 'Wochenbericht KW ' + w.week + '/' + w.year + (P.name ? ' – ' + P.name : '');
+  const body = 'Guten Tag,\n\nanbei mein Wochenbericht für KW ' + w.week + ' (' + fmtLong(w.start) + ' – ' + fmtLong(w.end) + ') als PDF.\n\nMit freundlichen Grüßen\n' + (P.name || '');
+  return {rcpt, subject, body};
+}
+function mailHref(w){
+  const m = mailParts(w);
+  return 'mailto:' + m.rcpt.join(',') + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body);
+}
+function copyMail(){
+  if(!pvWeek) return;
+  const m = mailParts(pvWeek);
+  const text = (m.rcpt.length ? 'An: ' + m.rcpt.join(', ') + '\n' : '') + 'Betreff: ' + m.subject + '\n\n' + m.body;
+  const fallback = () => { const t = $('mb-text'); t.value = text; t.hidden = false; t.focus(); t.select(); toast('Text markiert. Bitte von Hand kopieren.'); };
+  try{ navigator.clipboard.writeText(text).then(() => toast('Mail-Text kopiert.'), fallback); }catch(e){ fallback(); }
+}
+/* Android/iPhone: PDF direkt an die Mail-App übergeben (Teilen-Menü) */
+async function sharePdf(){
+  if(!pvBlob || !pvWeek) return;
+  const file = new File([pvBlob], pdfName(pvWeek), {type:'application/pdf'});
+  const m = mailParts(pvWeek);
+  let canFiles = false;
+  try{ canFiles = !!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+  if(canFiles){
+    try{
+      await navigator.share({files:[file], title:m.subject, text:m.body});
+      if(m.rcpt.length) toast('Empfänger in der Mail eintragen: ' + m.rcpt.join(', '), 'Kopieren', () => { try{ navigator.clipboard.writeText(m.rcpt.join(', ')); }catch(e){} });
+      return;
+    }catch(e){
+      if(e && e.name === 'AbortError') return;
+    }
+  }
+  showMailbox();
+}
+function showMailbox(){
+  if(!pvWeek) return;
+  const mb = $('mailbox');
+  mb.hidden = false;
+  $('mb-open').href = mailHref(pvWeek);
+  $('mb-drivelink').hidden = true; $('mb-text').hidden = true;
+  const btn = $('mb-drive'); btn.disabled = false; btn.textContent = 'PDF zusätzlich in Drive ablegen';
+  const P = store.profile || {};
+  $('mb-note').textContent = P.rcpt ? 'Empfänger: ' + P.rcpt : 'Tipp: Einen festen Empfänger trägst Du unter dem Zahnrad ein.';
+  mb.scrollIntoView({block:'end'});
+}
+
+function saveBackup(){
+  if(!store.entries.length) return toast('Noch keine eigenen Einträge zum Sichern.');
+  const data = JSON.stringify({app:'wochenbericht', v:2, exported:new Date().toISOString(), entries:store.entries, deleted:store.deleted,
+    cats:store.cats, catsUpdated:store.catsUpdated, profile:store.profile, profileUpdated:store.profileUpdated}, null, 2);
+  downloads.save({filename:'Wochenbericht_Sicherung_' + today() + '.json', data}).then(() => toast('Sicherung gespeichert.'), saveError);
+}
+async function restoreBackup(file){
+  try{
+    const o = JSON.parse(await file.text());
+    const incoming = (Array.isArray(o.entries) ? o.entries : []).map(cleanEntry).filter(Boolean);
+    if(!incoming.length && !o.profile) return toast('In dieser Datei sind keine Einträge.');
+    const byId = new Map(store.entries.map(e => [e.id, e]));
+    let added = 0;
+    const now = Date.now();
+    for(const e of incoming){ if(!byId.has(e.id)) added++; e.updated = Math.max(e.updated, now); delete store.deleted[e.id]; byId.set(e.id, e); }
+    store.entries = [...byId.values()];
+    if(o.cats){
+      const c = cleanCats(o.cats);
+      for(const a of ['b','p']) store.cats[a] = [...new Set([...store.cats[a], ...c[a]])];
+      store.catsUpdated = now;
+    }
+    if(o.profile && !Object.values(store.profile || {}).some(v => v && v !== true)){
+      store.profile = cleanProfile(o.profile); store.profileUpdated = now;
+    }
+    store.samplesDismissed = true;
+    persist(); renderAll();
+    toast(incoming.length + ' Einträge geladen, davon ' + added + ' neu.');
+  }catch(e){ toast('Die Datei ließ sich nicht lesen. Bitte eine Sicherung dieser App wählen.'); }
+}
+
+/* ---------- Persönliche Angaben ---------- */
+function openProfile(){
+  const P = store.profile || {};
+  for(const k of PROF_KEYS) $('p-' + k).value = P[k] || '';
+  $('p-sign').checked = !!P.sign;
+  $('sheet').hidden = false;
+  $('p-name').focus();
+}
+function closeProfile(){ $('sheet').hidden = true; $('btn-gear').focus(); }
+function saveProfile(){
+  const p = {};
+  for(const k of PROF_KEYS) p[k] = $('p-' + k).value;
+  p.sign = $('p-sign').checked;
+  store.profile = cleanProfile(p);
+  store.profileUpdated = Date.now();
+  persist();
+  closeProfile();
+  toast('Angaben gespeichert.');
+}
+
+/* ---------- Google-Anmeldung ---------- */
+const CFG = window.WOCHENBERICHT_CONFIG || {};
+const CLIENT_ID = String(CFG.googleClientId || '').trim();
+const configured = /\.apps\.googleusercontent\.com$/.test(CLIENT_ID);
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const LAST_USER = 'wochenbericht.lastUser';
+let tokenClient = null, token = null, tokenExp = 0, user = null, pendingSync = false;
+const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet = (k, v) => { try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
+const hasToken = () => !!token && Date.now() < tokenExp;
+
+function initAuth(tries = 0){
+  if(!configured){ renderLogin(); setSync('err', 'Noch nicht eingerichtet'); return; }
+  if(!(window.google && google.accounts && google.accounts.oauth2)){
+    if(tries < 60) return void setTimeout(() => initAuth(tries + 1), 250);
+    setSync('err', 'Google nicht erreichbar'); renderLogin(); return;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPE,
+    callback: onToken,
+    error_callback: err => {
+      pendingSync = false;
+      setSync('err', err && err.type === 'popup_closed' ? 'Anmeldung abgebrochen' : 'Anmeldung nicht möglich');
+      renderLogin();
+    }
+  });
+  renderLogin();
+  if(!user) setSync('err', 'Nicht angemeldet · tippen');
+  else setSync('err', 'Zum Abgleich tippen');
+}
+/* Muss direkt aus einem Klick aufgerufen werden (Pop-up) */
+function signIn(force){
+  if(!tokenClient){ if(!configured) toast('Die App ist noch nicht eingerichtet (config.js).'); return; }
+  const last = lsGet(LAST_USER);
+  setSync('busy', 'Anmeldung …');
+  tokenClient.requestAccessToken({prompt: force || !last ? 'select_account' : '', login_hint: last || undefined});
+}
+async function onToken(resp){
+  if(!resp || resp.error || !resp.access_token){ setSync('err', 'Anmeldung nicht möglich'); renderLogin(); return; }
+  token = resp.access_token;
+  tokenExp = Date.now() + (Number(resp.expires_in || 3600) - 120) * 1000;
+  try{
+    const about = await (await api(API + '/about?fields=user(emailAddress,displayName)')).json();
+    const email = String(about.user && about.user.emailAddress || '').toLowerCase();
+    switchUser(email, about.user && about.user.displayName);
+  }catch(e){ return syncError(e); }
+  renderLogin();
+  sync();
+}
+function switchUser(email, name){
+  const prevKey = KEY;
+  const newKey = 'wochenbericht.v2.' + (email || 'unbekannt');
+  user = {email, name: name || email};
+  lsSet(LAST_USER, email);
+  if(newKey === prevKey) return;
+  const hadLocal = prevKey === 'wochenbericht.v2.local' && store.entries.length > 0;
+  const carry = hadLocal ? {entries: store.entries, deleted: store.deleted, cats: store.cats, catsUpdated: store.catsUpdated,
+    profile: store.profile, profileUpdated: store.profileUpdated} : null;
+  KEY = newKey;
+  resetStore();
+  load();
+  folderId = null; dataFileId = null;
+  if(carry){
+    merge(carry);
+    store.dirty = true;
+    lsSet('wochenbericht.v2.local', null);
+  }
+  cache();
+  if(draft.editId) cancelEdit();
+  renderAll();
+}
+function resetStore(){
+  Object.assign(store, {entries:[], cats:{b:[...DEFAULT_CATS.b], p:[...DEFAULT_CATS.p]}, catsUpdated:0, deleted:{}, samplesDismissed:false,
+    profile:{}, profileUpdated:0, dirty:false, lastFileId:null, lastSync:0, dataVersion:null, dataFileId:null});
+}
+function signOut(){
+  if(token && window.google && google.accounts && google.accounts.oauth2){ try{ google.accounts.oauth2.revoke(token, () => {}); }catch(e){} }
+  token = null; tokenExp = 0; user = null; folderId = null; dataFileId = null;
+  lsSet(LAST_USER, null);
+  KEY = 'wochenbericht.v2.local';
+  resetStore(); load(); renderAll(); renderLogin();
+  setSync('err', 'Nicht angemeldet · tippen');
+  toast('Abgemeldet. Deine Daten liegen weiter in Deinem Drive.');
+}
+function renderLogin(){
+  const card = $('login-card');
+  const last = lsGet(LAST_USER);
+  if(!configured){
+    card.hidden = false;
+    $('login-title').textContent = 'Einrichtung fehlt';
+    $('login-text').textContent = 'In der Datei config.js ist noch keine Google-Client-ID eingetragen. Bis dahin speichert die App nur in diesem Browser.';
+    $('btn-login').hidden = true;
+  }else if(hasToken()){
+    card.hidden = true;
+  }else{
+    card.hidden = false;
+    $('btn-login').hidden = false;
+    $('login-title').textContent = last ? 'Mit Drive verbinden' : 'Mit Google anmelden';
+    $('btn-login-label').textContent = last ? 'Weiter als ' + last : 'Mit Google anmelden';
+    $('login-text').textContent = last
+      ? 'Ein Tipp genügt, dann gleicht die App Deine Einträge mit Google Drive ab. Neue Einträge werden bis dahin auf diesem Gerät vorgehalten.'
+      : 'Melde Dich mit Deinem Google-Konto an. Deine Einträge werden dann bei jeder Änderung in Deinem Google Drive gesichert, im Ordner „Wochenbericht (App)“. Die App sieht nur die Dateien, die sie selbst anlegt.';
+  }
+  $('acct-line').textContent = user ? 'Angemeldet als ' + user.email + '.' : (last ? 'Zuletzt angemeldet als ' + last + '.' : 'Nicht angemeldet.');
+  $('btn-logout').hidden = !(user || last);
+}
+
+/* ---------- Google Drive (REST) ---------- */
+const API = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const FOLDER = 'Wochenbericht (App)';
+const DATA = 'wochenbericht-daten.json';
+let folderId = null, dataFileId = null, syncState = 'busy', syncTimer = 0, syncChain = Promise.resolve(), retried = false;
+
+function setSync(state, text){
+  syncState = state;
+  const c = $('sync-chip');
+  c.dataset.s = state;
+  $('sync-text').textContent = text;
+  c.title = text;
+  renderStoreNote();
+}
+async function api(url, opts = {}){
+  if(!hasToken()) throw {code:'auth'};
+  let r;
+  try{ r = await fetch(url, {...opts, headers:{Authorization:'Bearer ' + token, ...(opts.headers || {})}}); }
+  catch(e){ throw {code:'offline'}; }
+  if(r.status === 401){ token = null; tokenExp = 0; throw {code:'auth'}; }
+  if(r.status === 403 || r.status === 429){
+    const t = await r.text().catch(() => '');
+    throw {code: /rate|quota/i.test(t) || r.status === 429 ? 'rate' : 'forbidden', message:t};
+  }
+  if(!r.ok) throw {code:'http', status:r.status, message: await r.text().catch(() => '')};
+  return r;
+}
+const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+async function findOne(query){
+  const r = await (await api(API + '/files?pageSize=5&fields=files(id,name,version,webViewLink)&orderBy=modifiedTime%20desc&q=' + encodeURIComponent(query))).json();
+  return (r.files || [])[0] || null;
+}
+async function createFolder(name, parent){
+  const r = await api(API + '/files?fields=id', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, mimeType:'application/vnd.google-apps.folder', parents: parent ? [parent] : undefined})});
+  return (await r.json()).id;
+}
+async function ensureFolder(){
+  if(folderId) return folderId;
+  const f = await findOne('name = ' + q(FOLDER) + " and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  folderId = f ? f.id : await createFolder(FOLDER);
+  const a = $('lnk-folder');
+  a.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId);
+  a.hidden = false;
+  return folderId;
+}
+function multipart(meta, blob){
+  const b = 'wb' + Math.random().toString(36).slice(2);
+  const body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+    '\r\n--' + b + '\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + b + '--'], {type:'multipart/related; boundary=' + b});
+  return {body, type:'multipart/related; boundary=' + b};
+}
+function merge(remote){
+  let changed = false;
+  const byId = new Map(store.entries.map(e => [e.id, e]));
+  const del = {...store.deleted};
+  for(const [k,t] of Object.entries(cleanDeleted(remote.deleted))) if(!(del[k] >= t)) del[k] = t;
+  for(const raw of Array.isArray(remote.entries) ? remote.entries : []){
+    const e = cleanEntry(raw);
+    if(!e) continue;
+    const mine = byId.get(e.id);
+    if(!mine || e.updated > mine.updated){ byId.set(e.id, e); changed = true; }
+  }
+  const entries = [...byId.values()].filter(e => !(del[e.id] >= e.updated));
+  if(entries.length !== store.entries.length) changed = true;
+  store.entries = entries;
+  store.deleted = del;
+  const rc = Number(remote.catsUpdated) || 0;
+  if(remote.cats && rc > store.catsUpdated){ store.cats = cleanCats(remote.cats); store.catsUpdated = rc; changed = true; }
+  const rp = Number(remote.profileUpdated) || 0;
+  if(remote.profile && rp > store.profileUpdated){ store.profile = cleanProfile(remote.profile); store.profileUpdated = rp; changed = true; }
+  return changed;
+}
+function dataJson(){
+  return JSON.stringify({app:'wochenbericht', v:2, saved:new Date().toISOString(),
+    entries:store.entries.map(({id,date,area,cat,text,dur,created,updated}) => ({id,date,area,cat,text,dur,created,updated})),
+    deleted:store.deleted, cats:store.cats, catsUpdated:store.catsUpdated, profile:store.profile, profileUpdated:store.profileUpdated});
+}
+function missingRemotely(remote){
+  const rIds = new Map((remote.entries || []).map(e => [String(e.id), Number(e.updated) || Number(e.created) || 0]));
+  if(store.entries.some(e => !rIds.has(e.id) || rIds.get(e.id) < e.updated)) return true;
+  const rDel = cleanDeleted(remote.deleted);
+  if(Object.keys(store.deleted).some(k => !(k in rDel))) return true;
+  if(store.catsUpdated > (Number(remote.catsUpdated) || 0)) return true;
+  if(store.profileUpdated > (Number(remote.profileUpdated) || 0)) return true;
+  return false;
+}
+async function doSync(){
+  if(!hasToken()){
+    setSync('err', store.dirty ? 'Nicht gesichert · tippen' : 'Zum Abgleich tippen');
+    renderLogin();
+    return;
+  }
+  setSync('busy', store.dirty ? 'Sichere in Drive …' : 'Gleiche ab …');
+  const parent = await ensureFolder();
+  if(!dataFileId) dataFileId = store.dataFileId || null;
+  if(!dataFileId){
+    const f = await findOne('name = ' + q(DATA) + ' and ' + q(parent) + ' in parents and trashed = false');
+    if(f) dataFileId = f.id;
+  }
+  if(dataFileId){
+    let meta;
+    try{ meta = await (await api(API + '/files/' + encodeURIComponent(dataFileId) + '?fields=id,version,trashed')).json(); }
+    catch(e){ if(e.code === 'http' && e.status === 404){ dataFileId = null; store.dataFileId = null; store.dataVersion = null; meta = null; } else throw e; }
+    if(meta && meta.trashed){ dataFileId = null; meta = null; }
+    if(meta && String(meta.version) !== String(store.dataVersion)){
+      const remote = await (await api(API + '/files/' + encodeURIComponent(dataFileId) + '?alt=media')).json();
+      if(remote && remote.app === 'wochenbericht'){
+        if(merge(remote)) renderAll();
+        if(missingRemotely(remote)) store.dirty = true;
+      }
+      store.dataVersion = String(meta.version);
+    }
+  }
+  if(store.dirty || !dataFileId){
+    const blob = new Blob([dataJson()], {type:'application/json'});
+    let res;
+    if(dataFileId){
+      res = await (await api(UPLOAD + '/files/' + encodeURIComponent(dataFileId) + '?uploadType=media&fields=id,version',
+        {method:'PATCH', headers:{'Content-Type':'application/json'}, body: blob})).json();
+    }else{
+      const m = multipart({name:DATA, parents:[parent], mimeType:'application/json'}, blob);
+      res = await (await api(UPLOAD + '/files?uploadType=multipart&fields=id,version', {method:'POST', headers:{'Content-Type':m.type}, body:m.body})).json();
+    }
+    dataFileId = res.id;
+    store.dataVersion = String(res.version);
+    store.dirty = false;
+  }
+  store.dataFileId = dataFileId;
+  store.lastSync = Date.now();
+  cache();
+  retried = false;
+  setSync('ok', 'In Drive gesichert ' + fmtStamp(store.lastSync).slice(7));
+}
+function syncError(e){
+  const c = e && e.code;
+  if(c === 'auth'){ renderLogin(); setSync('err', (store.dirty ? 'Nicht gesichert' : 'Anmeldung abgelaufen') + ' · tippen'); return; }
+  if(c === 'offline'){ setSync('err', 'Offline · ' + (store.dirty ? 'wird später gesichert' : 'tippen zum Abgleich')); return; }
+  if(c === 'rate' && !retried){ retried = true; setSync('busy', 'Drive ausgelastet, versuche erneut …'); scheduleSync(5000 + Math.random()*3000); return; }
+  setSync('err', 'Nicht gesichert · tippen zum Wiederholen');
+  $('drive-detail').textContent = c === 'forbidden'
+    ? 'Google verweigert den Zugriff. Prüfe in der Google Cloud Console, ob die Drive-API aktiviert ist und Du als Testnutzer eingetragen bist.'
+    : 'Der Abgleich mit Drive hat nicht geklappt. Deine Einträge bleiben auf diesem Gerät, bis es wieder klappt.';
+}
+function sync(){
+  syncChain = syncChain.then(doSync).catch(syncError);
+  return syncChain;
+}
+function scheduleSync(ms){
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(sync, ms);
+}
+/* Aus einem Klick heraus: abgelaufenes Token gleich erneuern */
+function syncFromGesture(){
+  if(!configured) return;
+  if(!hasToken()){ signIn(false); return; }
+  retried = false;
+  sync();
+}
+/* Wird von persist() nach jeder Änderung aufgerufen */
+function afterChange(){
+  if(!configured) return;
+  if(hasToken()) scheduleSync(300);
+  else if(tokenClient && lsGet(LAST_USER) && navigator.userActivation && navigator.userActivation.isActive) signIn(false);
+  else { setSync('err', 'Nicht gesichert · tippen'); renderLogin(); }
+}
+
+/* ---------- Installation als App ---------- */
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('btn-install').hidden = false; });
+addEventListener('appinstalled', () => { installEvt = null; $('btn-install').hidden = true; toast('App installiert.'); });
+function installApp(){
+  if(!installEvt) return;
+  installEvt.prompt();
+  installEvt.userChoice.finally(() => { installEvt = null; $('btn-install').hidden = true; });
+}
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+if(window.matchMedia && matchMedia('(display-mode: standalone)').matches) $('inst-note').textContent = 'Die App läuft bereits als installierte App.';
+
+/* ---------- Diktat (Spracherkennung des Browsers) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recOn = false;
+function setupDictation(){
+  if(!SR) return;
+  $('btn-mic').hidden = false; $('mic-hint').hidden = true;
+}
+function toggleMic(){
+  if(!SR) return;
+  if(recOn && rec){ rec.stop(); return; }
+  rec = new SR();
+  rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = true;
+  rec.onresult = ev => {
+    let partial = '';
+    for(let i = ev.resultIndex; i < ev.results.length; i++){
+      const r = ev.results[i];
+      if(r.isFinal){
+        const t = $('f-text'); const add = r[0].transcript.trim();
+        t.value = t.value ? t.value.replace(/\s+$/, '') + ' ' + add : add;
+      }else partial += r[0].transcript;
+    }
+    $('partial').textContent = partial;
+  };
+  const off = () => { recOn = false; $('btn-mic').setAttribute('aria-pressed','false'); $('btn-mic').setAttribute('aria-label','Diktat starten'); $('partial').textContent = ''; };
+  rec.onend = off;
+  rec.onerror = ev => { off(); if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Mikrofon nicht erlaubt. Nutze die Mikrofon-Taste der Tastatur.'); };
+  try{ rec.start(); recOn = true; $('btn-mic').setAttribute('aria-pressed','true'); $('btn-mic').setAttribute('aria-label','Diktat beenden'); }
+  catch(e){ off(); }
+}
+
+/* ---------- Start ---------- */
+function start(){
+  const last = lsGet(LAST_USER);
+  if(last) KEY = 'wochenbericht.v2.' + last;
+  load();
+  dataFileId = store.dataFileId || null;
+  fillFields(); renderAll();
+
+  $('btn-prev').onclick = () => { weekStart = addDays(weekStart, -7); renderWeek(); renderList(); };
+  $('btn-next').onclick = () => { weekStart = addDays(weekStart, 7); renderWeek(); renderList(); };
+  $('btn-today').onclick = () => { weekStart = mondayOf(today()); renderWeek(); renderList(); };
+  $('seg-area').onclick = ev => { const a = ev.target.dataset.area; if(!a || a === draft.area) return; draft.area = a; draft.cat = null; $('newcat-row').hidden = true; renderChips(); };
+  $('seg-filter').onclick = ev => { const f = ev.target.dataset.filter; if(!f) return; filter = f; renderList(); };
+  $('btn-cat-edit').onclick = () => { catEdit = !catEdit; $('newcat-row').hidden = true; renderChips(); };
+  $('btn-newcat-ok').onclick = addCat;
+  $('f-newcat').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addCat(); } };
+  $('btn-save').onclick = saveEntry;
+  $('btn-cancel').onclick = cancelEdit;
+  $('btn-mic').onclick = toggleMic;
+  $('btn-sample-off').onclick = () => { store.samplesDismissed = true; cache(); renderList(); };
+  $('btn-copy').onclick = copyReport;
+  $('btn-pdf').hidden = false; $('btn-pdf').onclick = savePdf;
+  $('btn-backup').hidden = false; $('btn-backup').onclick = saveBackup;
+  $('pdf-note').textContent = 'Das PDF enthält die oben gewählte Woche und den gewählten Filter.';
+  $('btn-preview').onclick = openPreview;
+  $('pv-close').onclick = closePreview;
+  $('pv-mail').onclick = sharePdf;
+  $('pv-save').hidden = false; $('pv-save').onclick = savePvBlob;
+  $('mb-save').onclick = savePvBlob;
+  $('mb-copy').onclick = copyMail;
+  $('mb-drive').onclick = pdfToDrive;
+  $('btn-restore').onclick = () => $('f-restore').click();
+  $('f-restore').onchange = ev => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if(f) restoreBackup(f); };
+  $('btn-gear').onclick = openProfile;
+  $('btn-prof-cancel').onclick = closeProfile;
+  $('btn-prof-save').onclick = saveProfile;
+  $('sheet').onclick = ev => { if(ev.target === $('sheet')) closeProfile(); };
+  document.addEventListener('keydown', ev => {
+    if(ev.key !== 'Escape') return;
+    if(!$('pv').hidden) closePreview(); else if(!$('sheet').hidden) closeProfile();
+  });
+  $('btn-login').onclick = () => signIn(false);
+  $('btn-logout').onclick = signOut;
+  $('btn-sync').onclick = syncFromGesture;
+  $('sync-chip').onclick = syncFromGesture;
+  $('btn-install').onclick = installApp;
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && hasToken()) scheduleSync(200); });
+  addEventListener('online', () => { if(hasToken() && store.dirty) scheduleSync(200); });
+
+  setupDictation();
+  initAuth();
+}
+
+/* PDF zusätzlich in Drive ablegen (Unterordner „Berichte“) */
+let reportsFolderId = null;
+async function pdfToDrive(){
+  if(!pvBlob || !pvWeek) return;
+  if(!hasToken()){ signIn(false); $('mb-note').textContent = 'Bitte anmelden und dann erneut tippen.'; return; }
+  const btn = $('mb-drive');
+  btn.disabled = true; btn.textContent = 'Lege ab …';
+  try{
+    const parent = await ensureFolder();
+    if(!reportsFolderId){
+      const f = await findOne("name = 'Berichte' and mimeType = 'application/vnd.google-apps.folder' and " + q(parent) + ' in parents and trashed = false');
+      reportsFolderId = f ? f.id : await createFolder('Berichte', parent);
+    }
+    const d = new Date();
+    const m = multipart({name:'Wochenbericht_' + pvWeek.year + '-KW' + pad(pvWeek.week) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.pdf',
+      parents:[reportsFolderId], mimeType:'application/pdf'}, new Blob([pvBlob], {type:'application/pdf'}));
+    const res = await (await api(UPLOAD + '/files?uploadType=multipart&fields=id,webViewLink', {method:'POST', headers:{'Content-Type':m.type}, body:m.body})).json();
+    const url = res.webViewLink || 'https://drive.google.com/file/d/' + encodeURIComponent(res.id) + '/view';
+    const a = $('mb-drivelink'); a.href = url; a.hidden = false;
+    btn.textContent = 'In Drive abgelegt ✓';
+    $('mb-note').textContent = 'Liegt in Drive unter Wochenbericht (App) › Berichte.';
+  }catch(e){
+    btn.disabled = false; btn.textContent = 'PDF zusätzlich in Drive ablegen';
+    $('mb-note').textContent = e && e.code === 'auth' ? 'Bitte erneut anmelden und dann noch einmal tippen.' : 'Ablegen hat nicht geklappt. Bitte noch einmal tippen.';
+  }
+}
+
+start();
+</script>
+</body>
+</html>

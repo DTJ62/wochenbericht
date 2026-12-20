@@ -1,0 +1,97 @@
+# Wochenbericht-App – Einrichtung
+
+Die App besteht nur aus statischen Dateien (kein Server, keine Datenbank). Jeder Nutzer meldet sich mit seinem eigenen Google-Konto an, die Daten liegen im eigenen Google Drive. Die App bekommt nur Zugriff auf die Dateien, die sie selbst anlegt (Berechtigung `drive.file`), nicht auf den Rest des Drives.
+
+Dateien im Paket:
+
+| Datei | Zweck |
+|---|---|
+| `index.html` | die App |
+| `config.js` | **hier die Google-Client-ID eintragen** |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Installation als App, Start ohne Netz |
+
+Zeitbedarf: ca. 20–30 Minuten. Reihenfolge: **A** GitHub Pages → **B** Google Cloud → **C** Client-ID eintragen → **D** (optional) eigene Strato-Subdomain.
+
+---
+
+## A. Dateien auf GitHub Pages ablegen
+
+1. Auf https://github.com ein Konto anlegen (falls nicht vorhanden). Der Benutzername steckt später in der Adresse.
+2. Oben rechts **+ → New repository**. Name: `wochenbericht`, Sichtbarkeit **Public** (für kostenloses GitHub Pages nötig; im Repository liegt nur der App-Code, keine Einträge oder Daten). **Create repository**.
+3. Auf der leeren Repository-Seite **uploading an existing file** anklicken und **alle Dateien und den Ordner `icons`** aus diesem Paket hineinziehen. Unten **Commit changes**.
+4. **Settings → Pages**. Bei *Build and deployment*: Source **Deploy from a branch**, Branch **main**, Ordner **/ (root)** → **Save**.
+5. Nach 1–2 Minuten ist die App erreichbar unter
+   `https://BENUTZERNAME.github.io/wochenbericht/`
+   Sie zeigt zunächst „Einrichtung fehlt“, das ist richtig.
+
+## B. Google-Zugang einrichten (Google Cloud Console)
+
+1. https://console.cloud.google.com öffnen, mit einem Google-Konto anmelden (z. B. Andreas’ oder Thomas’ Konto).
+2. Oben **Projekt auswählen → Neues Projekt**, Name `Wochenbericht` → **Erstellen**, dann das Projekt auswählen.
+3. **Menü ☰ → APIs & Dienste → Bibliothek**, nach **Google Drive API** suchen → **Aktivieren**.
+4. **Menü ☰ → Google Auth Platform** (in älteren Ansichten: *APIs & Dienste → OAuth-Zustimmungsbildschirm*) → **Jetzt starten**:
+   - App-Name: `Wochenbericht`, Nutzersupport-E-Mail: eigene Adresse
+   - Zielgruppe: **Extern**
+   - Kontaktdaten: eigene Adresse → Richtlinie akzeptieren → **Erstellen**
+5. **Datenzugriff → Bereiche hinzufügen oder entfernen**: nach `drive.file` filtern, den Bereich `…/auth/drive.file` anhaken → **Aktualisieren → Speichern**.
+6. **Zielgruppe → Testnutzer → Nutzer hinzufügen**: die Google-Adressen von **Andreas und Thomas** eintragen → **Speichern**.
+   (Die App bleibt im Testmodus. Beim ersten Anmelden zeigt Google „Google hat diese App nicht überprüft“ → **Weiter**. Das ist bei privaten Apps normal.)
+7. **Clients → Client erstellen**:
+   - Anwendungstyp: **Webanwendung**, Name: `Wochenbericht Web`
+   - **Autorisierte JavaScript-Quellen → URI hinzufügen**: `https://BENUTZERNAME.github.io`
+     (nur Schema und Host, **ohne** `/wochenbericht/` und ohne Schrägstrich am Ende)
+   - Weiterleitungs-URIs: leer lassen → **Erstellen**
+8. Die angezeigte **Client-ID** kopieren (endet auf `.apps.googleusercontent.com`). Ein Client-Secret wird nicht gebraucht.
+
+## C. Client-ID eintragen
+
+1. Im GitHub-Repository die Datei `config.js` öffnen → Stift-Symbol (**Edit**).
+2. `HIER-CLIENT-ID-EINTRAGEN.apps.googleusercontent.com` durch die kopierte Client-ID ersetzen → **Commit changes**.
+3. 1–2 Minuten warten, dann `https://BENUTZERNAME.github.io/wochenbericht/` öffnen → **Mit Google anmelden**.
+
+Die Client-ID ist kein Geheimnis; sie darf öffentlich im Repository stehen.
+
+## D. Optional: eigene Adresse über die Strato-Domain
+
+Statt `….github.io/wochenbericht/` z. B. `https://wochenbericht.eure-domain.de`:
+
+1. **Strato**: Domainverwaltung → Subdomain `wochenbericht` anlegen.
+2. In der DNS-Verwaltung der Subdomain einen **CNAME-Eintrag** setzen, Ziel: `BENUTZERNAME.github.io` (bei Strato ggf. mit Punkt am Ende: `BENUTZERNAME.github.io.`).
+3. **GitHub**: Repository → **Settings → Pages → Custom domain**: `wochenbericht.eure-domain.de` → **Save**. Warten, bis der DNS-Check grün ist (Minuten bis wenige Stunden), dann **Enforce HTTPS** anhaken.
+4. **Google Cloud**: Clients → `Wochenbericht Web` → bei *Autorisierte JavaScript-Quellen* zusätzlich `https://wochenbericht.eure-domain.de` eintragen → Speichern.
+5. Ab jetzt die neue Adresse benutzen und die App von dort neu installieren. Nach der Anmeldung kommen alle Einträge aus Drive.
+
+---
+
+## Nutzung
+
+- **Installieren**: Adresse in Chrome öffnen.
+  - Android: Menü ⋮ → **App installieren** (bzw. *Zum Startbildschirm hinzufügen*).
+  - iPhone: Adresse in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
+  - PC (Chrome/Edge): Installieren-Symbol rechts in der Adressleiste.
+  - In der App selbst gibt es unten zusätzlich einen Knopf **App installieren**, wenn der Browser das anbietet.
+- **Zweiter Nutzer** (Thomas): dieselbe Adresse, mit dem eigenen Google-Konto anmelden. Daten und persönliche Angaben bleiben vollständig getrennt.
+- **Sicherung**: Jede Änderung wird in Drive in `Wochenbericht (App)/wochenbericht-daten.json` geschrieben. Drive hebt ältere Fassungen automatisch auf (Datei in Drive → *Versionen verwalten*). Ohne Netz merkt sich das Gerät die Einträge und sichert sie beim nächsten Abgleich.
+- **Bericht per E-Mail**: Vorschau → **Teilen / E-Mail**. Auf Android öffnet sich das Teilen-Menü, dort **BlueMail** wählen – das PDF ist direkt angehängt. Auf dem PC: PDF speichern, E-Mail-App öffnen, PDF anhängen.
+- **Anmeldung**: Google gibt der App jeweils für eine Stunde Zugriff. Danach erscheint beim nächsten Speichern kurz ein Google-Fenster, oder oben „tippen“ – ein Tipp genügt.
+
+## Daten aus der bisherigen Claude-Version übernehmen
+
+Variante 1: In der Claude-Version unten **Sicherung speichern**, dann in der neuen App **Sicherung laden** und die Datei wählen.
+
+Variante 2: In Google Drive im Ordner `Wochenbericht` die neueste Datei `Wochenbericht_Daten_….json` herunterladen und in der neuen App mit **Sicherung laden** einlesen.
+
+## Updates einspielen
+
+Geänderte Dateien im Repository ersetzen (**Add file → Upload files**). In `sw.js` die Zeile `const VERSION = 'wb-1';` hochzählen (`'wb-2'` usw.), damit installierte Apps die neue Fassung laden.
+
+## Fehlerbehebung
+
+| Meldung | Ursache / Lösung |
+|---|---|
+| „Einrichtung fehlt“ | Client-ID in `config.js` fehlt oder ist falsch. |
+| Google: `origin_mismatch` / `redirect_uri_mismatch` | JavaScript-Quelle in Google Cloud stimmt nicht exakt mit der Adresse überein (nur `https://host`, ohne Pfad). |
+| Google: `access_denied` | Das Google-Konto ist nicht als Testnutzer eingetragen (B6). |
+| Anmeldefenster erscheint nicht | Pop-ups für die Seite im Browser erlauben. |
+| „Google verweigert den Zugriff“ | Drive API nicht aktiviert (B3) oder Bereich `drive.file` fehlt (B5). |
+| Alte Fassung nach Update | `VERSION` in `sw.js` erhöhen, App einmal schließen und neu öffnen. |
