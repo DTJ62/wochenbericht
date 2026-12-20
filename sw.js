@@ -1,5 +1,5 @@
 /* Service Worker: App offline startbar machen. Bei Updates VERSION erhöhen. */
-const VERSION = 'wb-1';
+const VERSION = 'wb-2';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const CDN = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

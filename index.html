@@ -278,6 +278,10 @@ button{cursor:pointer}
       <div class="field"><label for="p-mail">E-Mail</label><input id="p-mail" type="email" maxlength="120" autocomplete="email"></div>
     </div>
     <div class="field"><label for="p-rcpt">Empfänger für Berichte per E-Mail (optional)</label><input id="p-rcpt" type="text" inputmode="email" maxlength="300" placeholder="name@beispiel.de, weitere mit Komma"></div>
+    <div class="row">
+      <div class="field"><label for="p-cc">Cc (optional)</label><input id="p-cc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
+      <div class="field"><label for="p-bcc">Bcc (optional)</label><input id="p-bcc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
+    </div>
     <label class="chk"><input id="p-sign" type="checkbox"> Unterschriftszeile am Ende des PDFs</label>
     <div class="actions">
       <button class="btn primary" id="btn-prof-save" type="button">Speichern</button>
@@ -391,11 +395,11 @@ function cleanDeleted(d){
   if(d && typeof d === 'object') for(const k in d){ const t = Number(d[k]); if(t > 0) out[String(k)] = t; }
   return out;
 }
-const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt'];
+const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt','cc','bcc'];
 function cleanProfile(p){
   const out = {};
   if(p && typeof p === 'object'){
-    for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, k === 'addr' ? 300 : 160);
+    for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, ['addr','rcpt','cc','bcc'].includes(k) ? 300 : 160);
     out.sign = !!p.sign;
   }
   return out;
@@ -849,19 +853,25 @@ function savePvBlob(){
 }
 function mailParts(w){
   const P = store.profile || {};
-  const rcpt = String(P.rcpt || '').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const list = v => String(v || '').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const rcpt = list(P.rcpt), cc = list(P.cc), bcc = list(P.bcc);
   const subject = 'Wochenbericht KW ' + w.week + '/' + w.year + (P.name ? ' – ' + P.name : '');
   const body = 'Guten Tag,\n\nanbei mein Wochenbericht für KW ' + w.week + ' (' + fmtLong(w.start) + ' – ' + fmtLong(w.end) + ') als PDF.\n\nMit freundlichen Grüßen\n' + (P.name || '');
-  return {rcpt, subject, body};
+  return {rcpt, cc, bcc, subject, body};
 }
 function mailHref(w){
   const m = mailParts(w);
-  return 'mailto:' + m.rcpt.join(',') + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body);
+  const q = ['subject=' + encodeURIComponent(m.subject)];
+  if(m.cc.length) q.push('cc=' + m.cc.join(','));
+  if(m.bcc.length) q.push('bcc=' + m.bcc.join(','));
+  q.push('body=' + encodeURIComponent(m.body));
+  return 'mailto:' + m.rcpt.join(',') + '?' + q.join('&');
 }
 function copyMail(){
   if(!pvWeek) return;
   const m = mailParts(pvWeek);
-  const text = (m.rcpt.length ? 'An: ' + m.rcpt.join(', ') + '\n' : '') + 'Betreff: ' + m.subject + '\n\n' + m.body;
+  const text = (m.rcpt.length ? 'An: ' + m.rcpt.join(', ') + '\n' : '') + (m.cc.length ? 'Cc: ' + m.cc.join(', ') + '\n' : '') +
+    (m.bcc.length ? 'Bcc: ' + m.bcc.join(', ') + '\n' : '') + 'Betreff: ' + m.subject + '\n\n' + m.body;
   const fallback = () => { const t = $('mb-text'); t.value = text; t.hidden = false; t.focus(); t.select(); toast('Text markiert. Bitte von Hand kopieren.'); };
   try{ navigator.clipboard.writeText(text).then(() => toast('Mail-Text kopiert.'), fallback); }catch(e){ fallback(); }
 }
@@ -875,7 +885,10 @@ async function sharePdf(){
   if(canFiles){
     try{
       await navigator.share({files:[file], title:m.subject, text:m.body});
-      if(m.rcpt.length) toast('Empfänger in der Mail eintragen: ' + m.rcpt.join(', '), 'Kopieren', () => { try{ navigator.clipboard.writeText(m.rcpt.join(', ')); }catch(e){} });
+      if(m.rcpt.length || m.cc.length || m.bcc.length){
+        const lines = [m.rcpt.length ? 'An: ' + m.rcpt.join(', ') : '', m.cc.length ? 'Cc: ' + m.cc.join(', ') : '', m.bcc.length ? 'Bcc: ' + m.bcc.join(', ') : ''].filter(Boolean).join('\n');
+        toast('Adressen in der Mail eintragen.', 'Adressen kopieren', () => { try{ navigator.clipboard.writeText(lines); }catch(e){} });
+      }
       return;
     }catch(e){
       if(e && e.name === 'AbortError') return;
@@ -891,7 +904,10 @@ function showMailbox(){
   $('mb-drivelink').hidden = true; $('mb-text').hidden = true;
   const btn = $('mb-drive'); btn.disabled = false; btn.textContent = 'PDF zusätzlich in Drive ablegen';
   const P = store.profile || {};
-  $('mb-note').textContent = P.rcpt ? 'Empfänger: ' + P.rcpt : 'Tipp: Einen festen Empfänger trägst Du unter dem Zahnrad ein.';
+  const mp = mailParts(pvWeek);
+  $('mb-note').textContent = mp.rcpt.length
+    ? 'An: ' + mp.rcpt.join(', ') + (mp.cc.length ? ' · Cc: ' + mp.cc.join(', ') : '') + (mp.bcc.length ? ' · Bcc: ' + mp.bcc.join(', ') : '')
+    : 'Tipp: Empfänger, Cc und Bcc trägst Du unter dem Zahnrad ein.';
   mb.scrollIntoView({block:'end'});
 }
 
