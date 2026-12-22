@@ -1639,7 +1639,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-7';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-8';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1672,27 +1672,54 @@ function setupDictation(){
   if(!SR) return;
   $('btn-mic').hidden = false; $('mic-hint').hidden = true;
 }
+function micState(on, msg){
+  recOn = on;
+  $('btn-mic').setAttribute('aria-pressed', String(on));
+  $('btn-mic').setAttribute('aria-label', on ? 'Diktat beenden' : 'Diktat starten');
+  $('partial').textContent = msg || '';
+}
+/* Ein Tipp = ein Satz: Die Erkennung endet nach einer Sprechpause von selbst.
+   Jeder Fehler wird unter dem Feld angezeigt. */
 function toggleMic(){
   if(!SR) return;
-  if(recOn && rec){ rec.stop(); return; }
-  rec = new SR();
-  rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = true;
-  rec.onresult = ev => {
-    let partial = '';
-    for(let i = ev.resultIndex; i < ev.results.length; i++){
-      const r = ev.results[i];
-      if(r.isFinal){
-        const t = $('f-text'); const add = r[0].transcript.trim();
-        t.value = t.value ? t.value.replace(/\s+$/, '') + ' ' + add : add;
-      }else partial += r[0].transcript;
-    }
-    $('partial').textContent = partial;
+  if(recOn && rec){ try{ rec.stop(); }catch(e){} return; }
+  const field = $('f-text'), base = field.value.replace(/\s+$/, '');
+  const MSG = {
+    'not-allowed':'Das Mikrofon ist für diese Seite gesperrt. Bitte in den Website-Einstellungen des Browsers erlauben.',
+    'service-not-allowed':'Die Spracherkennung ist auf diesem Gerät oder in diesem Browser abgeschaltet.',
+    'network':'Die Spracherkennung ist in diesem Browser nicht erreichbar. Sie braucht Internet und funktioniert am besten in Chrome.',
+    'audio-capture':'Es wurde kein Mikrofon gefunden.',
+    'language-not-supported':'Dieser Browser erkennt hier kein Deutsch.',
+    'no-speech':'Nichts gehört. Mikrofon antippen und noch einmal sprechen.'
   };
-  const off = () => { recOn = false; $('btn-mic').setAttribute('aria-pressed','false'); $('btn-mic').setAttribute('aria-label','Diktat starten'); $('partial').textContent = ''; };
-  rec.onend = off;
-  rec.onerror = ev => { off(); if(ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Mikrofon nicht erlaubt. Nutze die Mikrofon-Taste der Tastatur.'); };
-  try{ rec.start(); recOn = true; $('btn-mic').setAttribute('aria-pressed','true'); $('btn-mic').setAttribute('aria-label','Diktat beenden'); }
-  catch(e){ off(); }
+  let got = false, failed = '', done = false;
+  const finish = () => {
+    if(done) return;
+    done = true;
+    const soft = !failed || failed === 'aborted' || failed === 'no-speech';
+    micState(false, failed === 'aborted' ? '' : failed ? MSG[failed] || 'Diktat nicht möglich (' + failed + ').' : got ? '' : MSG['no-speech']);
+    if(!soft) $('mic-hint').hidden = false;
+  };
+  try{
+    rec = new SR();
+    rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onstart = () => { if(!done) micState(true, 'Ich höre zu … bitte sprechen.'); };
+    rec.onresult = ev => {
+      const said = Array.from(ev.results).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      if(!said) return;
+      got = true;
+      field.value = base ? base + ' ' + said : said;
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+    };
+    rec.onerror = ev => { failed = ev.error || 'unbekannt'; if(failed !== 'no-speech') finish(); };
+    rec.onend = finish;
+    rec.start();
+    micState(true, 'Mikrofon wird gestartet …');
+  }catch(e){
+    failed = 'start'; done = true;
+    micState(false, 'Das Diktat ließ sich nicht starten.');
+    $('mic-hint').hidden = false;
+  }
 }
 
 /* ---------- Start ---------- */
