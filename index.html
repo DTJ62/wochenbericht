@@ -77,6 +77,14 @@ button{cursor:pointer}
     <span id="btn-login-label">Mit Google anmelden</span>
   </button>
 </section>
+<section class="card login" id="carry-card" hidden>
+  <h2>Einträge übernehmen?</h2>
+  <p class="note" id="carry-text"></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn primary" id="btn-carry-yes" type="button">Übernehmen</button>
+    <button class="btn" id="btn-carry-no" type="button">Nicht übernehmen</button>
+  </div>
+</section>
 
 <style>
 .week{display:flex;align-items:center;gap:8px}
@@ -1456,6 +1464,47 @@ function renderLogin(){
   }
   $('acct-line').textContent = user ? 'Angemeldet als ' + user.email + '.' : (last ? 'Zuletzt angemeldet als ' + last + '.' : 'Nicht angemeldet.');
   $('btn-logout').hidden = !(user || last);
+  renderCarry();
+}
+
+/* ---------- Einträge eines anderen Kontos, die nie in Drive ankamen ---------- */
+const V2 = 'wochenbericht.v2.';
+function stranded(){
+  const out = [];
+  if(!user) return out;
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(!k || k.indexOf(V2) !== 0 || k === KEY || k === V2 + 'local') continue;
+      const o = JSON.parse(localStorage.getItem(k) || 'null');
+      if(!o || o.lastSync || o.carryDone) continue;
+      const n = (Array.isArray(o.entries) ? o.entries : []).map(cleanEntry).filter(Boolean).length;
+      if(n) out.push({key:k, email:k.slice(V2.length), n, data:o});
+    }
+  }catch(e){}
+  return out;
+}
+function renderCarry(){
+  const list = stranded(), card = $('carry-card');
+  card.hidden = !list.length;
+  if(!list.length) return;
+  const s = list[0];
+  $('carry-text').textContent = 'In diesem Browser ' + (s.n === 1 ? 'liegt 1 Eintrag' : 'liegen ' + s.n + ' Einträge') + ' vom Konto ' + s.email
+    + ', die nie in Google Drive gesichert wurden. Sollen sie in das jetzt angemeldete Konto ' + user.email + ' übernommen werden?';
+  $('btn-carry-yes').onclick = () => carry(s, true);
+  $('btn-carry-no').onclick = () => carry(s, false);
+}
+function carry(s, yes){
+  if(yes){
+    merge({entries:s.data.entries, deleted:s.data.deleted, cats:s.data.cats, catsUpdated:s.data.catsUpdated, profile:s.data.profile, profileUpdated:s.data.profileUpdated});
+    dropRedundantDurs();
+    persist();
+    renderAll();
+  }
+  s.data.carryDone = Date.now();
+  lsSet(s.key, JSON.stringify(s.data));
+  renderCarry();
+  toast(yes ? (s.n === 1 ? '1 Eintrag' : s.n + ' Einträge') + ' übernommen.' : 'Nicht übernommen. Die Einträge bleiben beim Konto ' + s.email + '.');
 }
 
 /* ---------- Google Drive (REST) ---------- */
@@ -1652,7 +1701,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-9';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-10';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1679,10 +1728,12 @@ async function loadUpdate(){
 if(window.matchMedia && matchMedia('(display-mode: standalone)').matches) $('inst-note').textContent = 'Die App läuft bereits als installierte App.';
 
 /* ---------- Diktat (Spracherkennung des Browsers) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recOn = false;
+/* Auf iPhone und iPad hängt die Spracherkennung des Browsers. Dort diktiert die Tastatur zuverlässig. */
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SR = IOS ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+let rec = null, recOn = false, recEnd = null, recWatch = 0;
 function setupDictation(){
-  if(!SR) return;
+  if(!SR && !IOS) return;
   $('btn-mic').hidden = false; $('mic-hint').hidden = true;
 }
 function micState(on, msg){
@@ -1694,8 +1745,19 @@ function micState(on, msg){
 /* Ein Tipp = ein Satz: Die Erkennung endet nach einer Sprechpause von selbst.
    Jeder Fehler wird unter dem Feld angezeigt. */
 function toggleMic(){
+  if(IOS){
+    $('f-text').focus();
+    micState(false, 'Auf iPhone und iPad bitte das Mikrofon unten an der Tastatur antippen und sprechen.');
+    return;
+  }
   if(!SR) return;
-  if(recOn && rec){ try{ rec.stop(); }catch(e){} return; }
+  if(recOn && rec){
+    /* Zweiter Tipp beendet immer, auch wenn der Browser nicht antwortet */
+    const end = recEnd, r = rec;
+    try{ r.stop(); }catch(e){}
+    setTimeout(() => { if(end && end(true)){ try{ r.abort(); }catch(e){} } }, 1500);
+    return;
+  }
   const field = $('f-text'), base = field.value.replace(/\s+$/, '');
   const MSG = {
     'not-allowed':'Das Mikrofon ist für diese Seite gesperrt. Bitte in den Website-Einstellungen des Browsers erlauben.',
@@ -1705,18 +1767,21 @@ function toggleMic(){
     'language-not-supported':'Dieser Browser erkennt hier kein Deutsch.',
     'no-speech':'Nichts gehört. Mikrofon antippen und noch einmal sprechen.'
   };
-  let got = false, failed = '', done = false;
-  const finish = () => {
-    if(done) return;
+  let got = false, failed = '', done = false, started = false;
+  const finish = forced => {
+    if(done) return false;
     done = true;
+    clearTimeout(recWatch);
     const soft = !failed || failed === 'aborted' || failed === 'no-speech';
-    micState(false, failed === 'aborted' ? '' : failed ? MSG[failed] || 'Diktat nicht möglich (' + failed + ').' : got ? '' : MSG['no-speech']);
+    micState(false, forced === true || failed === 'aborted' ? '' : failed ? MSG[failed] || 'Diktat nicht möglich (' + failed + ').' : got ? '' : MSG['no-speech']);
     if(!soft) $('mic-hint').hidden = false;
+    return true;
   };
+  recEnd = finish;
   try{
     rec = new SR();
     rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    rec.onstart = () => { if(!done) micState(true, 'Ich höre zu … bitte sprechen.'); };
+    rec.onstart = () => { started = true; if(!done) micState(true, 'Ich höre zu … bitte sprechen.'); };
     rec.onresult = ev => {
       const said = Array.from(ev.results).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       if(!said) return;
@@ -1725,9 +1790,11 @@ function toggleMic(){
       field.dispatchEvent(new Event('input', {bubbles:true}));
     };
     rec.onerror = ev => { failed = ev.error || 'unbekannt'; if(failed !== 'no-speech') finish(); };
-    rec.onend = finish;
+    rec.onend = () => finish();
     rec.start();
     micState(true, 'Mikrofon wird gestartet …');
+    clearTimeout(recWatch);
+    recWatch = setTimeout(() => { if(!done && !started) micState(true, 'Das Mikrofon reagiert noch nicht. Fragt der Browser nach dem Mikrofon, bitte erlauben. Sonst noch einmal antippen, um abzubrechen.'); }, 6000);
   }catch(e){
     failed = 'start'; done = true;
     micState(false, 'Das Diktat ließ sich nicht starten.');
