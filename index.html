@@ -129,6 +129,7 @@ button{cursor:pointer}
       <button type="button" data-area="b" aria-pressed="true">Beruflich</button>
       <button type="button" data-area="p" aria-pressed="false">Privat</button>
     </div>
+    <button class="chip trip" id="btn-trip" type="button" aria-pressed="false">Fahrt</button>
   </div>
 
   <div>
@@ -207,10 +208,13 @@ button{cursor:pointer}
       <button type="button" data-filter="all" aria-pressed="true">Alle</button>
       <button type="button" data-filter="b" aria-pressed="false">Beruflich</button>
       <button type="button" data-filter="p" aria-pressed="false">Privat</button>
+      <button type="button" data-filter="f" aria-pressed="false">Fahrt</button>
     </div>
     <span class="count" id="count"></span>
   </div>
   <h2 id="list-title" hidden>Einträge der Woche</h2>
+  <style>.trip{border-radius:10px;min-height:44px;font-weight:500}.trip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}#work{padding:12px 16px;font-variant-numeric:tabular-nums}#work table{width:100%;border-collapse:collapse;margin-bottom:6px}#work th,#work td{text-align:left;padding:3px 0}#work th{font-size:13px;color:var(--muted);font-weight:500}#work .n{text-align:right;padding-left:10px;white-space:nowrap}#work td.n{font-weight:600}</style>
+  <div class="card" id="work" hidden></div>
   <div class="sample" id="sample-banner" hidden>
     <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
     <button class="linkbtn" id="btn-sample-off" type="button">Beispiele entfernen</button>
@@ -413,7 +417,7 @@ function cleanEntry(e){
     if(m && +m[1] < 24 && (!m[2] || +m[2] < 60)){ time = pad(+m[1]) + ':' + (m[2] || '00'); text = text.slice(m[0].length); mig = true; }
   }
   const out = {id:String(e.id || uid()), date:e.date, time, area:e.area === 'p' ? 'p' : 'b',
-    cat:e.cat ? String(e.cat).slice(0,30) : null, text, dur, created, updated:Number(e.updated) || created};
+    cat:e.cat ? String(e.cat).slice(0,30) : null, text, dur, trip:typeof e.trip === 'boolean' ? e.trip : null, created, updated:Number(e.updated) || created};
   if(mig) out._mig = true;
   return out;
 }
@@ -568,18 +572,23 @@ let filter = 'all';
 let draft = {date:today(), time:'', area:'b', cat:null, text:'', dur:'', editId:null};
 let catEdit = false;
 
+/* Fahrt: von Hand gesetzt, sonst an Kategorie „Transit“ oder Text „Fahrt …“ erkannt */
+const autoTrip = e => /^(transit|fahrt)/i.test(e.cat || '') || /^\s*fahrt/i.test(e.text || '');
+const isTrip = e => typeof e.trip === 'boolean' ? e.trip : autoTrip(e);
+const formTrip = () => isTrip({trip:draft.trip, cat:draft.cat, text:$('f-text').value});
+function renderTrip(){ $('btn-trip').setAttribute('aria-pressed', String(formTrip())); }
 function weekData(){
   const end = addDays(weekStart, 6);
   const all = allEntries();
   const days = DAYS.map((name,i) => {
     const date = addDays(weekStart, i);
     const v = dayView(all.filter(e => e.date === date));
-    return {name, date, entries: v.filter(e => filter === 'all' || e.area === filter)};
+    return {name, date, entries: v.filter(e => filter === 'all' || (filter === 'f' ? isTrip(e) : e.area === filter))};
   });
   const inWeek = days.flatMap(d => d.entries);
   const {week, year} = isoWeek(weekStart);
   return {week, year, start:weekStart, end, days, total:inWeek.length, minutes:inWeek.reduce((s,e) => s + (e.eff||0), 0),
-    filterLabel: filter === 'all' ? 'Beruflich und privat' : AREA[filter], sample:showingSamples()};
+    filterLabel: filter === 'all' ? 'Beruflich und privat' : filter === 'f' ? 'Nur Fahrten' : AREA[filter], sample:showingSamples()};
 }
 
 /* ---------- DOM-Helfer ---------- */
@@ -617,6 +626,7 @@ function renderWeek(){
   $('btn-today').disabled = weekStart === mondayOf(today());
 }
 function renderChips(){
+  renderTrip();
   const form = $('form');
   form.dataset.area = draft.area;
   for(const b of $('seg-area').children) b.setAttribute('aria-pressed', String(b.dataset.area === draft.area));
@@ -650,7 +660,31 @@ function readFields(){
   draft.text = $('f-text').value;
   draft.dur = $('f-dur').value;
 }
+/* Arbeits- und Fahrzeit der Woche: nur Anzeige in der App, nie in PDF oder Text-Bericht */
+function workStats(){
+  const sum = l => l.reduce((s,e) => s + (e.eff || 0), 0);
+  const w = {days:0, work:0, trip:0, priv:0, open:0};
+  for(let i = 0; i < 7; i++){
+    const date = addDays(weekStart, i), v = dayView(store.entries.filter(e => e.date === date));
+    const b = v.filter(e => e.area === 'b');
+    w.priv += sum(v.filter(e => e.area === 'p' && isTrip(e)));
+    w.open += b.filter(e => !e.eff).length;
+    if(!sum(b)) continue;
+    w.days++; w.work += sum(b.filter(e => !isTrip(e))); w.trip += sum(b.filter(isTrip));
+  }
+  return w;
+}
+function renderWork(){
+  const w = workStats(), box = $('work');
+  box.hidden = !w.days && !w.priv && !w.open;
+  const row = (label, m, avg) => el('tr', null, el('td', {text:label}), el('td', {class:'n', text:m ? fmtDur(m) : '–'}), el('td', {class:'n', text:avg && m ? fmtDur(Math.round(m / w.days)) : '–'}));
+  box.replaceChildren(el('table', null,
+    el('tr', null, el('th', {text:w.days === 1 ? '1 Arbeitstag' : w.days + ' Arbeitstage'}), el('th', {class:'n', text:'Woche'}), el('th', {class:'n', text:'Ø pro Tag'})),
+    row('Arbeitszeit', w.work, true), row('Fahrzeit beruflich', w.trip, true), row('Fahrzeit privat', w.priv, false)),
+    el('div', {class:'note', text:(w.open ? (w.open === 1 ? '1 beruflicher Eintrag' : w.open + ' berufliche Einträge') + ' ohne Dauer, nicht mitgezählt. ' : '') + 'Nur für Dich, nicht im Bericht.'}));
+}
 function renderList(){
+  renderWork();
   const w = weekData();
   for(const b of $('seg-filter').children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
   $('count').textContent = (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.minutes ? ' · ' + fmtDur(w.minutes) : '');
@@ -672,6 +706,7 @@ function entryNode(e){
   const meta = el('div', {class:'meta'},
     el('span', {class:'pill', text: e.cat ? AREA[e.area] + ' · ' + e.cat : AREA[e.area]}),
     e.eff ? el('span', {class:'dur' + (e.auto ? ' auto' : ''), text:fmtDur(e.eff)}) : null,
+    isTrip(e) && !/^(transit|fahrt)/i.test(e.cat || '') ? el('span', {class:'tag', text:'Fahrt'}) : null,
     e.sample ? el('span', {class:'tag', text:'Beispiel'}) : null,
     e.sample ? null : el('span', {class:'acts'},
       el('button', {type:'button', onclick:() => startEdit(e.id)}, 'Bearbeiten'),
@@ -707,9 +742,9 @@ function saveEntry(){
   const now = Date.now();
   if(draft.editId){
     const e = store.entries.find(x => x.id === draft.editId);
-    if(e) Object.assign(e, cleanEntry({...e, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, updated:now}));
+    if(e) Object.assign(e, cleanEntry({...e, trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, updated:now}));
   }else{
-    store.entries.push(cleanEntry({id:uid(), date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now}));
+    store.entries.push(cleanEntry({id:uid(), trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now}));
   }
   dropRedundantDurs();
   persist();
@@ -722,7 +757,7 @@ function saveEntry(){
 function startEdit(id){
   const e = store.entries.find(x => x.id === id);
   if(!e) return;
-  draft = {date:e.date, time:e.time || '', area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), editId:id};
+  draft = {date:e.date, time:e.time || '', area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), trip:e.trip, editId:id};
   catEdit = false; formError('');
   fillFields(); renderChips();
   $('form').scrollIntoView({block:'start', behavior:'smooth'});
@@ -1259,7 +1294,7 @@ function merge(remote){
 }
 function dataJson(){
   return JSON.stringify({app:'wochenbericht', v:2, saved:new Date().toISOString(),
-    entries:store.entries.map(({id,date,time,area,cat,text,dur,created,updated}) => ({id,date,time,area,cat,text,dur,created,updated})),
+    entries:store.entries.map(({id,date,time,area,cat,text,dur,trip,created,updated}) => ({id,date,time,area,cat,text,dur,trip,created,updated})),
     deleted:store.deleted, cats:store.cats, catsUpdated:store.catsUpdated, profile:store.profile, profileUpdated:store.profileUpdated});
 }
 function missingRemotely(remote){
@@ -1365,7 +1400,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-4';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-5';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1434,6 +1469,8 @@ function start(){
   $('btn-next').onclick = () => { weekStart = addDays(weekStart, 7); renderWeek(); renderList(); };
   $('btn-today').onclick = () => { weekStart = mondayOf(today()); renderWeek(); renderList(); };
   $('seg-area').onclick = ev => { const a = ev.target.dataset.area; if(!a || a === draft.area) return; draft.area = a; draft.cat = null; $('newcat-row').hidden = true; renderChips(); };
+  $('btn-trip').onclick = () => { draft.trip = !formTrip(); renderTrip(); };
+  $('f-text').addEventListener('input', renderTrip);
   $('seg-filter').onclick = ev => { const f = ev.target.dataset.filter; if(!f) return; filter = f; renderList(); };
   $('btn-cat-edit').onclick = () => { catEdit = !catEdit; $('newcat-row').hidden = true; renderChips(); };
   $('btn-newcat-ok').onclick = addCat;
