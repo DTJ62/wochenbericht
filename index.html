@@ -140,6 +140,11 @@ button{cursor:pointer}
     <button class="linkbtn" id="btn-cat-edit" type="button">Kategorien bearbeiten</button>
   </div>
 
+  <div>
+    <div class="note" style="margin-bottom:6px">Vorlagen</div>
+    <div class="chips" id="tpl-chips" role="group" aria-label="Vorlagen für Tätigkeiten"></div>
+  </div>
+
   <div class="field">
     <label for="f-text">Was hast Du gemacht?</label>
     <div class="textwrap">
@@ -158,8 +163,12 @@ button{cursor:pointer}
       <input id="f-date" type="date">
     </div>
     <div class="field">
-      <label for="f-dur">Dauer in Std. (optional)</label>
-      <input id="f-dur" type="text" inputmode="decimal" placeholder="1,5 oder 1:30" autocomplete="off">
+      <label for="f-time">Uhrzeit (Beginn)</label>
+      <input id="f-time" type="time" step="300">
+    </div>
+    <div class="field">
+      <label for="f-dur">Dauer (leer = automatisch)</label>
+      <input id="f-dur" type="text" inputmode="decimal" placeholder="automatisch" autocomplete="off">
     </div>
   </div>
 
@@ -182,6 +191,9 @@ button{cursor:pointer}
 .entries{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
 .entry{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--area);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .entry .txt{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.entry .tm{font-weight:600;font-variant-numeric:tabular-nums;margin-right:6px}
+.entry .dur.auto::after{content:" (auto)";opacity:.7}
+.chip.tpl{border-style:solid;font-size:14px}
 .entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .pill{color:var(--area);background:color-mix(in srgb,var(--area) 13%,transparent);border-radius:999px;padding:2px 9px;font-weight:600}
 .entry .dur{font-variant-numeric:tabular-nums}
@@ -282,6 +294,12 @@ button{cursor:pointer}
       <div class="field"><label for="p-cc">Cc (optional)</label><input id="p-cc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
       <div class="field"><label for="p-bcc">Bcc (optional)</label><input id="p-bcc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
     </div>
+    <div class="row">
+      <div class="field"><label for="p-lastKw">Letzter Eintrag des Tages: Stichwort</label><input id="p-lastKw" type="text" maxlength="80" placeholder="z. B. Fahrt zur JVA"></div>
+      <div class="field" style="max-width:150px"><label for="p-lastDur">feste Dauer</label><input id="p-lastDur" type="text" inputmode="decimal" maxlength="8" placeholder="1:00"></div>
+    </div>
+    <p class="note" style="margin-top:-6px">Ist der letzte Eintrag eines Tages so beschriftet, setzt die App diese Dauer. Alle anderen Einträge laufen automatisch bis zum nächsten Eintrag.</p>
+    <div class="field"><label for="p-tpl">Vorlagen (eine pro Zeile: Text | Beruflich oder Privat | Kategorie)</label><textarea id="p-tpl" maxlength="3000" style="min-height:150px"></textarea></div>
     <label class="chk"><input id="p-sign" type="checkbox"> Unterschriftszeile am Ende des PDFs</label>
     <div class="actions">
       <button class="btn primary" id="btn-prof-save" type="button">Speichern</button>
@@ -387,19 +405,100 @@ function cleanEntry(e){
   if(!e || typeof e !== 'object' || !validDate(String(e.date||''))) return null;
   const dur = Number.isFinite(e.dur) && e.dur > 0 ? Math.round(e.dur) : null;
   const created = Number(e.created) || Date.now();
-  return {id:String(e.id || uid()), date:e.date, area:e.area === 'p' ? 'p' : 'b',
-    cat:e.cat ? String(e.cat).slice(0,30) : null, text:String(e.text||'').slice(0,4000), dur, created, updated:Number(e.updated) || created};
+  let text = String(e.text||'').slice(0,4000), time = validTime(e.time) ? e.time : null, mig = false;
+  if(!time){
+    const m = text.match(/^\s*(\d{1,2})(?:[:.](\d{2}))?\s*Uhr\s*[,:;\-–]?\s*/i);
+    if(m && +m[1] < 24 && (!m[2] || +m[2] < 60)){ time = pad(+m[1]) + ':' + (m[2] || '00'); text = text.slice(m[0].length); mig = true; }
+  }
+  const out = {id:String(e.id || uid()), date:e.date, time, area:e.area === 'p' ? 'p' : 'b',
+    cat:e.cat ? String(e.cat).slice(0,30) : null, text, dur, created, updated:Number(e.updated) || created};
+  if(mig) out._mig = true;
+  return out;
+}
+function validTime(t){ return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+const toMin = t => +t.slice(0,2) * 60 + +t.slice(3);
+const fromMin = m => pad(Math.floor((m % 1440) / 60)) + ':' + pad(m % 60);
+/* Vorlagen: eine pro Zeile, "Text | Bereich | Kategorie" (Bereich und Kategorie freiwillig) */
+const DEFAULT_TPL = ['Fahrt von der JVA nach Hause | Privat | Transit', 'Duschen, Frühstück, Vorbereitung für die Arbeit | Privat | Sonstiges',
+  'Fahrt zur Arbeit | Beruflich | Transit', 'Beginn der Arbeit | Beruflich', 'Fahrt nach Hause | Beruflich | Transit',
+  'Home-Office | Beruflich', 'Freizeit | Privat', 'Fahrt zur JVA | Privat | Transit'].join('\n');
+const PROF_DEFAULTS = {lastKw:'Fahrt zur JVA', lastDur:'1:00', tpl:DEFAULT_TPL};
+function templates(){
+  const P = store.profile || {};
+  return String(('tpl' in P ? P.tpl : DEFAULT_TPL) || '').split('\n').map(l => {
+    const [t, a, c] = l.split('|').map(x => x.trim());
+    return t ? {text:t.slice(0,200), area:/^p/i.test(a || '') ? 'p' : /^b/i.test(a || '') ? 'b' : null, cat:(c || '').slice(0,30) || null} : null;
+  }).filter(Boolean).slice(0, 40);
+}
+function renderTpl(){
+  const list = templates();
+  $('tpl-chips').replaceChildren(...list.map(t => el('button', {type:'button', class:'chip tpl', onclick:() => applyTpl(t)}, t.text)));
+  $('tpl-chips').parentElement.hidden = !list.length;
+}
+function applyTpl(t){
+  readFields();
+  const cur = draft.text.trim();
+  const isTpl = templates().some(x => x.text === cur);
+  draft.text = !cur || isTpl ? t.text : cur.replace(/[,\s]+$/, '') + ', ' + t.text;
+  if(t.area && t.area !== draft.area){ draft.area = t.area; draft.cat = null; }
+  if(t.cat){
+    const list = store.cats[draft.area];
+    const same = c => c.toLowerCase() === t.cat.toLowerCase();
+    if(!list.some(same)){ list.push(t.cat); store.catsUpdated = Date.now(); persist(); }
+    draft.cat = list.find(same);
+  }
+  fillFields(); renderChips();
+}
+/* Regel für den letzten Eintrag des Tages (Zahnrad) */
+function lastRule(){
+  const P = store.profile || {};
+  const kw = 'lastKw' in P ? String(P.lastKw || '').trim() : 'Fahrt zur JVA';
+  let dur = 60;
+  if('lastDur' in P){ const d = parseDur(P.lastDur || ''); dur = Number.isFinite(d) && d > 0 ? d : null; }
+  return {kw, dur};
+}
+/* Einträge eines Tages sortieren und wirksame Dauer berechnen */
+function dayView(list){
+  const sorted = list.slice().sort((a,b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time && b.time ? toMin(a.time) - toMin(b.time) : 0) || a.created - b.created);
+  const timed = sorted.filter(e => e.time);
+  const rule = lastRule();
+  return sorted.map(e => {
+    let eff = e.dur || null, auto = false;
+    if(!e.dur && e.time){
+      const next = timed.find(x => toMin(x.time) > toMin(e.time));
+      if(next){ eff = toMin(next.time) - toMin(e.time); auto = true; }
+      else if(rule.kw && rule.dur && (e.text || '').toLowerCase().includes(rule.kw.toLowerCase())){ eff = rule.dur; auto = true; }
+    }
+    const end = e.time && eff ? fromMin(toMin(e.time) + eff) : null;
+    return {...e, eff, auto, end};
+  });
+}
+/* Nach dem Übernehmen alter Uhrzeiten: Dauer, die der Automatik entspricht, freigeben */
+function dropRedundantDurs(){
+  const mig = store.entries.filter(e => e._mig);
+  if(!mig.length) return;
+  store.dirty = true;
+  const byDay = {};
+  for(const e of store.entries) (byDay[e.date] = byDay[e.date] || []).push(e);
+  for(const e of mig){
+    if(e.dur){
+      const clone = byDay[e.date].map(x => x === e ? {...x, dur:null} : x);
+      const v = dayView(clone).find(x => x.id === e.id);
+      if(v && v.auto && v.eff === e.dur) e.dur = null;
+    }
+  }
+  for(const e of store.entries) delete e._mig;
 }
 function cleanDeleted(d){
   const out = {};
   if(d && typeof d === 'object') for(const k in d){ const t = Number(d[k]); if(t > 0) out[String(k)] = t; }
   return out;
 }
-const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt','cc','bcc'];
+const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt','cc','bcc','lastKw','lastDur','tpl'];
 function cleanProfile(p){
   const out = {};
   if(p && typeof p === 'object'){
-    for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, ['addr','rcpt','cc','bcc'].includes(k) ? 300 : 160);
+    for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, k === 'tpl' ? 3000 : ['addr','rcpt','cc','bcc'].includes(k) ? 300 : 160);
     out.sign = !!p.sign;
   }
   return out;
@@ -451,10 +550,10 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8
 function samples(){
   const m = mondayOf(today());
   return [
-    {id:'s1', date:m, area:'b', cat:'Klinik', text:'Teambesprechung und Wochenplanung', dur:90, created:1, sample:true},
-    {id:'s2', date:m, area:'p', cat:'Sport', text:'Laufrunde am Abend', dur:45, created:2, sample:true},
-    {id:'s3', date:addDays(m,1), area:'b', cat:'MVZ', text:'Abstimmung zur Dienstplanung im Januar', dur:60, created:3, sample:true},
-    {id:'s4', date:addDays(m,2), area:'b', cat:'Labor', text:'Besprechung mit dem Laborteam', dur:75, created:4, sample:true},
+    {id:'s1', date:m, area:'b', cat:'Klinik', text:'Teambesprechung und Wochenplanung', time:'08:00', dur:null, created:1, sample:true},
+    {id:'s2', date:m, area:'p', cat:'Sport', text:'Laufrunde am Abend', time:'18:30', dur:45, created:2, sample:true},
+    {id:'s3', date:addDays(m,1), area:'b', cat:'MVZ', text:'Abstimmung zur Dienstplanung im Januar', time:'09:00', dur:60, created:3, sample:true},
+    {id:'s4', date:addDays(m,2), area:'b', cat:'Labor', text:'Besprechung mit dem Laborteam', time:'14:00', dur:75, created:4, sample:true},
     {id:'s5', date:addDays(m,3), area:'p', cat:'Familie', text:'Gemeinsames Abendessen', dur:null, created:5, sample:true}
   ];
 }
@@ -464,18 +563,20 @@ const allEntries = () => showingSamples() ? samples() : store.entries;
 /* ---------- Zustand der Ansicht ---------- */
 let weekStart = mondayOf(today());
 let filter = 'all';
-let draft = {date:today(), area:'b', cat:null, text:'', dur:'', editId:null};
+let draft = {date:today(), time:'', area:'b', cat:null, text:'', dur:'', editId:null};
 let catEdit = false;
 
 function weekData(){
   const end = addDays(weekStart, 6);
-  const inWeek = allEntries().filter(e => e.date >= weekStart && e.date <= end && (filter === 'all' || e.area === filter));
+  const all = allEntries();
   const days = DAYS.map((name,i) => {
     const date = addDays(weekStart, i);
-    return {name, date, entries: inWeek.filter(e => e.date === date).sort((a,b) => a.created - b.created)};
+    const v = dayView(all.filter(e => e.date === date));
+    return {name, date, entries: v.filter(e => filter === 'all' || e.area === filter)};
   });
+  const inWeek = days.flatMap(d => d.entries);
   const {week, year} = isoWeek(weekStart);
-  return {week, year, start:weekStart, end, days, total:inWeek.length, minutes:inWeek.reduce((s,e) => s + (e.dur||0), 0),
+  return {week, year, start:weekStart, end, days, total:inWeek.length, minutes:inWeek.reduce((s,e) => s + (e.eff||0), 0),
     filterLabel: filter === 'all' ? 'Beruflich und privat' : AREA[filter], sample:showingSamples()};
 }
 
@@ -537,11 +638,13 @@ function renderChips(){
 }
 function fillFields(){
   $('f-date').value = draft.date;
+  $('f-time').value = draft.time || '';
   $('f-text').value = draft.text;
   $('f-dur').value = draft.dur;
 }
 function readFields(){
   draft.date = $('f-date').value;
+  draft.time = $('f-time').value;
   draft.text = $('f-text').value;
   draft.dur = $('f-dur').value;
 }
@@ -566,13 +669,14 @@ function renderList(){
 function entryNode(e){
   const meta = el('div', {class:'meta'},
     el('span', {class:'pill', text: e.cat ? AREA[e.area] + ' · ' + e.cat : AREA[e.area]}),
-    e.dur ? el('span', {class:'dur', text:fmtDur(e.dur)}) : null,
+    e.eff ? el('span', {class:'dur' + (e.auto ? ' auto' : ''), text:fmtDur(e.eff)}) : null,
     e.sample ? el('span', {class:'tag', text:'Beispiel'}) : null,
     e.sample ? null : el('span', {class:'acts'},
       el('button', {type:'button', onclick:() => startEdit(e.id)}, 'Bearbeiten'),
       el('button', {type:'button', onclick:() => removeEntry(e.id)}, 'Löschen'))
   );
-  return el('li', {class:'entry', 'data-area':e.area}, e.text ? el('p', {class:'txt', text:e.text}) : null, meta);
+  const tm = e.time ? el('span', {class:'tm', text: e.end ? e.time + '–' + e.end : e.time}) : null;
+  return el('li', {class:'entry', 'data-area':e.area}, (e.text || tm) ? el('p', {class:'txt'}, tm, e.text || '') : null, meta);
 }
 function renderStoreNote(){
   const d = $('drive-detail');
@@ -584,7 +688,7 @@ function renderStoreNote(){
   d.classList.toggle('warn', store.dirty && syncState === 'err');
 }
 const fmtStamp = ms => { const d = new Date(ms); return fmtShort(iso(d)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-function renderAll(){ renderWeek(); renderChips(); renderList(); renderStoreNote(); }
+function renderAll(){ renderWeek(); renderTpl(); renderChips(); renderList(); renderStoreNote(); }
 
 /* ---------- Aktionen ---------- */
 function formError(msg){ const e = $('form-err'); e.textContent = msg || ''; e.hidden = !msg; }
@@ -592,6 +696,7 @@ function saveEntry(){
   readFields();
   const text = draft.text.trim();
   const dur = parseDur(draft.dur);
+  const time = validTime(draft.time) ? draft.time : null;
   if(!validDate(draft.date)) return formError('Bitte ein Datum wählen.');
   if(!text && !draft.cat) return formError('Bitte einen Text eingeben oder eine Kategorie wählen.');
   if(Number.isNaN(dur)) return formError('Dauer in Stunden angeben, z. B. 1,5 oder 1:30.');
@@ -600,28 +705,29 @@ function saveEntry(){
   const now = Date.now();
   if(draft.editId){
     const e = store.entries.find(x => x.id === draft.editId);
-    if(e) Object.assign(e, {date:draft.date, area:draft.area, cat:draft.cat, text, dur, updated:now});
+    if(e) Object.assign(e, cleanEntry({...e, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, updated:now}));
   }else{
-    store.entries.push({id:uid(), date:draft.date, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now});
+    store.entries.push(cleanEntry({id:uid(), date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now}));
   }
+  dropRedundantDurs();
   persist();
   weekStart = mondayOf(draft.date);
   const wasEdit = !!draft.editId;
-  draft = {date:draft.date, area:draft.area, cat:null, text:'', dur:'', editId:null};
+  draft = {date:draft.date, time:'', area:draft.area, cat:null, text:'', dur:'', editId:null};
   fillFields(); renderAll();
   toast(wasEdit ? 'Änderung gespeichert.' : 'Eintrag gespeichert.');
 }
 function startEdit(id){
   const e = store.entries.find(x => x.id === id);
   if(!e) return;
-  draft = {date:e.date, area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), editId:id};
+  draft = {date:e.date, time:e.time || '', area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), editId:id};
   catEdit = false; formError('');
   fillFields(); renderChips();
   $('form').scrollIntoView({block:'start', behavior:'smooth'});
   $('f-text').focus({preventScroll:true});
 }
 function cancelEdit(){
-  draft = {date:today(), area:draft.area, cat:null, text:'', dur:'', editId:null};
+  draft = {date:today(), time:'', area:draft.area, cat:null, text:'', dur:'', editId:null};
   formError(''); fillFields(); renderChips();
 }
 function removeEntry(id){
@@ -676,7 +782,8 @@ function reportText(){
     if(!d.entries.length) lines.push('  –');
     for(const e of d.entries){
       const head = '[' + AREA[e.area] + (e.cat ? ' · ' + e.cat : '') + ']';
-      lines.push('  • ' + head + (e.text ? ' ' + e.text.replace(/\s*\n\s*/g, ' ') : '') + (e.dur ? ' (' + fmtDur(e.dur) + ')' : ''));
+      const tm = e.time ? (e.end ? e.time + '–' + e.end : e.time) + ' ' : '';
+      lines.push('  • ' + tm + head + (e.text ? ' ' + e.text.replace(/\s*\n\s*/g, ' ') : '') + (e.eff ? ' (' + fmtDur(e.eff) + ')' : ''));
     }
     lines.push('');
   }
@@ -746,16 +853,19 @@ function buildPdf(JsPDF, w, createdOn){
       const lines = doc.splitTextToSize(pdfSafe(e.text || e.cat || AREA[e.area]), textW);
       doc.setFontSize(8.5);
       const catLines = e.cat ? doc.splitTextToSize(pdfSafe(e.cat), LEFT - 6) : [];
-      const h = Math.max(lines.length * 4.9, 4.2 + catLines.length * 3.8) + 3.5;
+      const tmLine = e.time ? (e.end ? e.time + ' - ' + e.end : e.time) : '';
+      const off = tmLine ? 4.2 : 0;
+      const h = Math.max(lines.length * 4.9, off + 4.2 + catLines.length * 3.8) + 3.5;
       need(h);
       doc.setFillColor(...COL[e.area]); doc.rect(M, y - 3.2, 1.1, h - 3, 'F');
+      if(tmLine){ doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...INK); doc.text(tmLine, M + 3.5, y); }
       doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...COL[e.area]);
-      doc.text(AREA[e.area], M + 3.5, y);
+      doc.text(AREA[e.area], M + 3.5, y + off);
       doc.setFont('helvetica','normal'); doc.setTextColor(...MUTED);
-      if(catLines.length) doc.text(catLines, M + 3.5, y + 4, {lineHeightFactor:1.2});
+      if(catLines.length) doc.text(catLines, M + 3.5, y + off + 4, {lineHeightFactor:1.2});
       doc.setFontSize(10.5); doc.setTextColor(...INK);
       doc.text(lines, M + LEFT, y, {lineHeightFactor:1.3});
-      if(e.dur){ doc.setFontSize(9.5); doc.setTextColor(...MUTED); doc.text(fmtDur(e.dur), W - M, y, {align:'right'}); }
+      if(e.eff){ doc.setFontSize(9.5); doc.setTextColor(...MUTED); doc.text(fmtDur(e.eff), W - M, y, {align:'right'}); }
       y += h;
     }
     y += 2;
@@ -936,6 +1046,7 @@ async function restoreBackup(file){
       store.profile = cleanProfile(o.profile); store.profileUpdated = now;
     }
     store.samplesDismissed = true;
+    dropRedundantDurs();
     persist(); renderAll();
     toast(incoming.length + ' Einträge geladen, davon ' + added + ' neu.');
   }catch(e){ toast('Die Datei ließ sich nicht lesen. Bitte eine Sicherung dieser App wählen.'); }
@@ -944,7 +1055,7 @@ async function restoreBackup(file){
 /* ---------- Persönliche Angaben ---------- */
 function openProfile(){
   const P = store.profile || {};
-  for(const k of PROF_KEYS) $('p-' + k).value = P[k] || '';
+  for(const k of PROF_KEYS) $('p-' + k).value = (k in P ? P[k] : PROF_DEFAULTS[k]) || '';
   $('p-sign').checked = !!P.sign;
   $('sheet').hidden = false;
   $('p-name').focus();
@@ -954,10 +1065,12 @@ function saveProfile(){
   const p = {};
   for(const k of PROF_KEYS) p[k] = $('p-' + k).value;
   p.sign = $('p-sign').checked;
+  if(Number.isNaN(parseDur(p.lastDur))){ toast('Feste Dauer bitte als 1:00 oder 1,5 angeben.'); $('p-lastDur').focus(); return; }
   store.profile = cleanProfile(p);
   store.profileUpdated = Date.now();
   persist();
   closeProfile();
+  renderAll();
   toast('Angaben gespeichert.');
 }
 
@@ -1021,10 +1134,10 @@ function switchUser(email, name){
     profile: store.profile, profileUpdated: store.profileUpdated} : null;
   KEY = newKey;
   resetStore();
-  load();
+  load(); dropRedundantDurs();
   folderId = null; dataFileId = null;
   if(carry){
-    merge(carry);
+    merge(carry); dropRedundantDurs();
     store.dirty = true;
     lsSet('wochenbericht.v2.local', null);
   }
@@ -1144,7 +1257,7 @@ function merge(remote){
 }
 function dataJson(){
   return JSON.stringify({app:'wochenbericht', v:2, saved:new Date().toISOString(),
-    entries:store.entries.map(({id,date,area,cat,text,dur,created,updated}) => ({id,date,area,cat,text,dur,created,updated})),
+    entries:store.entries.map(({id,date,time,area,cat,text,dur,created,updated}) => ({id,date,time,area,cat,text,dur,created,updated})),
     deleted:store.deleted, cats:store.cats, catsUpdated:store.catsUpdated, profile:store.profile, profileUpdated:store.profileUpdated});
 }
 function missingRemotely(remote){
@@ -1177,7 +1290,7 @@ async function doSync(){
     if(meta && String(meta.version) !== String(store.dataVersion)){
       const remote = await (await api(API + '/files/' + encodeURIComponent(dataFileId) + '?alt=media')).json();
       if(remote && remote.app === 'wochenbericht'){
-        if(merge(remote)) renderAll();
+        merge(remote); dropRedundantDurs(); renderAll();
         if(missingRemotely(remote)) store.dirty = true;
       }
       store.dataVersion = String(meta.version);
@@ -1285,6 +1398,7 @@ function start(){
   const last = lsGet(LAST_USER);
   if(last) KEY = 'wochenbericht.v2.' + last;
   load();
+  dropRedundantDurs();
   dataFileId = store.dataFileId || null;
   fillFields(); renderAll();
 
