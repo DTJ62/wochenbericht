@@ -35,12 +35,13 @@ Zeitbedarf: ca. 20–30 Minuten. Reihenfolge: **A** GitHub Pages → **B** Googl
    - Kontaktdaten: eigene Adresse → Richtlinie akzeptieren → **Erstellen**
 5. **Datenzugriff → Bereiche hinzufügen oder entfernen**: nach `drive.file` filtern, den Bereich `…/auth/drive.file` anhaken → **Aktualisieren → Speichern**.
 6. **Zielgruppe → Testnutzer → Nutzer hinzufügen**: die Google-Adressen von **Andreas und Thomas** eintragen → **Speichern**.
-   (Die App bleibt im Testmodus. Beim ersten Anmelden zeigt Google „Google hat diese App nicht überprüft“ → **Weiter**. Das ist bei privaten Apps normal.)
+   (Die App bleibt im Testmodus. Beim ersten Anmelden zeigt Google „Google hat diese App nicht überprüft“ → **Weiter**. Das ist bei privaten Apps normal. Im Testmodus fragt Google etwa alle 7 Tage erneut nach der Zustimmung.)
 7. **Clients → Client erstellen**:
    - Anwendungstyp: **Webanwendung**, Name: `Wochenbericht Web`
    - **Autorisierte JavaScript-Quellen → URI hinzufügen**: `https://BENUTZERNAME.github.io`
      (nur Schema und Host, **ohne** `/wochenbericht/` und ohne Schrägstrich am Ende)
-   - Weiterleitungs-URIs: leer lassen → **Erstellen**
+   - **Autorisierte Weiterleitungs-URIs → URI hinzufügen**: `https://BENUTZERNAME.github.io/wochenbericht/`
+     (die volle Adresse der App **mit** Schrägstrich am Ende; nötig für die automatische Anmeldung) → **Erstellen**
 8. Die angezeigte **Client-ID** kopieren (endet auf `.apps.googleusercontent.com`). Ein Client-Secret wird nicht gebraucht.
 
 ## C. Client-ID eintragen
@@ -73,7 +74,9 @@ Statt `….github.io/wochenbericht/` z. B. `https://wochenbericht.eure-domain.de
 - **Zweiter Nutzer** (Thomas): dieselbe Adresse, mit dem eigenen Google-Konto anmelden. Daten und persönliche Angaben bleiben vollständig getrennt.
 - **Sicherung**: Jede Änderung wird in Drive in `Wochenbericht (App)/wochenbericht-daten.json` geschrieben. Drive hebt ältere Fassungen automatisch auf (Datei in Drive → *Versionen verwalten*). Ohne Netz merkt sich das Gerät die Einträge und sichert sie beim nächsten Abgleich.
 - **Bericht per E-Mail**: Vorschau → **Teilen / E-Mail**. Auf Android öffnet sich das Teilen-Menü, dort **BlueMail** wählen – das PDF ist direkt angehängt. Auf dem PC: PDF speichern, E-Mail-App öffnen, PDF anhängen.
-- **Anmeldung**: Google gibt der App jeweils für eine Stunde Zugriff. Danach erscheint beim nächsten Speichern kurz ein Google-Fenster, oder oben „tippen“ – ein Tipp genügt.
+- **Anmeldung**: Google gibt der App jeweils für eine Stunde Zugriff. Danach meldet sich die App von selbst wieder an (die Seite lädt dabei kurz neu). Klappt das nicht, steht oben „tippen“ – ein Tipp genügt.
+- **Konto wechseln**: unten im Abschnitt „Google Drive“ auf **Konto wechseln** tippen und in der Kontoauswahl von Google das andere Konto wählen. Jedes Konto hat seine eigenen Einträge. Einträge, die noch nie in Drive gesichert wurden, bietet die App zum Übernehmen an.
+- **Diktieren**: Mikrofon im Textfeld (Android, PC mit Chrome/Edge). Auf iPhone und iPad das Mikrofon der Tastatur benutzen.
 
 ## Daten aus der bisherigen Claude-Version übernehmen
 
@@ -83,15 +86,17 @@ Variante 2: In Google Drive im Ordner `Wochenbericht` die neueste Datei `Wochenb
 
 ## Updates einspielen
 
-Geänderte Dateien im Repository ersetzen (**Add file → Upload files**). In `sw.js` die Zeile `const VERSION = 'wb-1';` hochzählen (`'wb-2'` usw.), damit installierte Apps die neue Fassung laden.
+Geänderte Dateien im Repository ersetzen (**Add file → Upload files**). In `sw.js` (`VERSION`) und in `index.html` (`APP_VERSION`) dieselbe neue Nummer eintragen (`'wb-12'` usw.). Die App zeigt ihre Version ganz unten und meldet, wenn eine neue Fassung online ist.
 
 ## Fehlerbehebung
 
 | Meldung | Ursache / Lösung |
 |---|---|
 | „Einrichtung fehlt“ | Client-ID in `config.js` fehlt oder ist falsch. |
-| Google: `origin_mismatch` / `redirect_uri_mismatch` | JavaScript-Quelle in Google Cloud stimmt nicht exakt mit der Adresse überein (nur `https://host`, ohne Pfad). |
+| Google: `origin_mismatch` | JavaScript-Quelle in Google Cloud stimmt nicht exakt mit der Adresse überein (nur `https://host`, ohne Pfad). |
+| Google: `redirect_uri_mismatch` | Weiterleitungs-URI fehlt oder weicht ab (volle Adresse der App mit Schrägstrich am Ende, B7). |
 | Google: `access_denied` | Das Google-Konto ist nicht als Testnutzer eingetragen (B6). |
 | Anmeldefenster erscheint nicht | Pop-ups für die Seite im Browser erlauben. |
 | „Google verweigert den Zugriff“ | Drive API nicht aktiviert (B3) oder Bereich `drive.file` fehlt (B5). |
-| Alte Fassung nach Update | `VERSION` in `sw.js` erhöhen, App einmal schließen und neu öffnen. |
+| „Der Google-Speicher dieses Kontos ist voll …“ | Das Google-Konto hat keinen freien Drive-Speicher. Speicher freigeben oder ein anderes Google-Konto verwenden (als Testnutzer eintragen, B6). |
+| Alte Fassung nach Update | In der App ganz unten **Nach neuer Fassung suchen** → **Neue Fassung laden**. |

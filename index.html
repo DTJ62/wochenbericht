@@ -76,6 +76,7 @@ button{cursor:pointer}
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
     <span id="btn-login-label">Mit Google anmelden</span>
   </button>
+  <button class="linkbtn" id="btn-other" type="button" hidden style="align-self:flex-start">Anderes Konto verwenden</button>
 </section>
 <section class="card login" id="carry-card" hidden>
   <h2>Einträge übernehmen?</h2>
@@ -163,7 +164,7 @@ button{cursor:pointer}
       </button>
     </div>
     <div class="partial" id="partial" aria-live="polite"></div>
-    <p class="note" id="mic-hint">Diktieren: Mikrofon-Taste auf der Tastatur Deines Handys antippen.</p>
+    <p class="note" id="mic-hint">Diktieren: auf dem Handy die Mikrofon-Taste der Tastatur antippen, unter Windows die Tasten Windows + H drücken.</p>
   </div>
 
   <div class="row">
@@ -258,6 +259,7 @@ button{cursor:pointer}
   <div class="actions">
     <button class="btn primary" id="btn-sync" type="button">Jetzt mit Drive abgleichen</button>
     <a class="btn" id="lnk-folder" hidden target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Ordner in Drive öffnen</a>
+    <button class="btn" id="btn-switch" type="button" hidden>Konto wechseln</button>
     <button class="btn" id="btn-logout" type="button" hidden>Abmelden</button>
   </div>
 
@@ -426,7 +428,7 @@ function parseDur(str){
   str = String(str).trim();
   if(!str) return null;
   const m = str.match(/^(\d{1,2}):([0-5]\d)$/);
-  if(m) return (+m[1])*60 + (+m[2]) || NaN;
+  if(m){ const v = (+m[1])*60 + (+m[2]); return v > 0 && v <= 1440 ? v : NaN; }
   if(!/^\d{1,2}([.,]\d{1,2})?$/.test(str)) return NaN;
   const n = parseFloat(str.replace(',','.'));
   return n > 0 && n <= 24 ? Math.round(n*60) : NaN;
@@ -938,12 +940,9 @@ function saveEntry(){
   formError('');
   if(showingSamples()) store.samplesDismissed = true;
   const now = Date.now();
-  if(draft.editId){
-    const e = store.entries.find(x => x.id === draft.editId);
-    if(e) Object.assign(e, cleanEntry({...e, trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, updated:now}));
-  }else{
-    store.entries.push(cleanEntry({id:uid(), trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now}));
-  }
+  const old = draft.editId ? store.entries.find(x => x.id === draft.editId) : null;
+  if(old) Object.assign(old, cleanEntry({...old, trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, updated:now}));
+  else store.entries.push(cleanEntry({id:uid(), trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, created:now, updated:now}));
   dropRedundantDurs();
   persist();
   weekStart = mondayOf(draft.date);
@@ -989,7 +988,7 @@ function addCat(){
   persist(); renderChips();
 }
 function removeCat(cat){
-  const list = store.cats[draft.area];
+  const area = draft.area, list = store.cats[area];
   const i = list.indexOf(cat);
   if(i < 0) return;
   list.splice(i, 1);
@@ -997,7 +996,7 @@ function removeCat(cat){
   store.catsUpdated = Date.now();
   persist(); renderChips();
   toast('Kategorie entfernt. Bestehende Einträge behalten sie.', 'Rückgängig', () => {
-    const l = store.cats[draft.area];
+    const l = store.cats[area];
     if(!l.includes(cat)) l.splice(Math.min(i, l.length), 0, cat);
     store.catsUpdated = Date.now(); persist(); renderChips();
   });
@@ -1283,7 +1282,7 @@ async function restoreBackup(file){
     store.samplesDismissed = true;
     dropRedundantDurs();
     persist(); renderAll();
-    toast(incoming.length + ' Einträge geladen, davon ' + added + ' neu.');
+    toast(incoming.length ? (incoming.length === 1 ? '1 Eintrag' : incoming.length + ' Einträge') + ' geladen, davon ' + added + ' neu.' : 'Angaben aus der Sicherung geladen.');
   }catch(e){ toast('Die Datei ließ sich nicht lesen. Bitte eine Sicherung dieser App wählen.'); }
 }
 
@@ -1312,7 +1311,7 @@ function saveProfile(){
 /* ---------- Google-Anmeldung ---------- */
 const CFG = window.WOCHENBERICHT_CONFIG || {};
 const CLIENT_ID = String(CFG.googleClientId || '').trim();
-const configured = /\.apps\.googleusercontent\.com$/.test(CLIENT_ID);
+const configured = /\.apps\.googleusercontent\.com$/.test(CLIENT_ID) && !/^HIER-/.test(CLIENT_ID);
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const LAST_USER = 'wochenbericht.lastUser';
 let tokenClient = null, token = null, tokenExp = 0, user = null, pendingSync = false;
@@ -1323,7 +1322,7 @@ const hasToken = () => !!token && Date.now() < tokenExp;
 /* ---------- Automatische Anmeldung ----------
    Ohne Klick und ohne Pop-up: kurze Weiterleitung zu Google (prompt=none) und zurück.
    Klappt das nicht, bleibt der Knopf zum Anmelden. */
-const TOK = 'wochenbericht.token', AUTO = 'wochenbericht.auto';
+const TOK = 'wochenbericht.token', AUTO = 'wochenbericht.auto', VIEW = 'wochenbericht.view';
 const ssGet = k => { try{ return sessionStorage.getItem(k); }catch(e){ return null; } };
 const ssSet = (k, v) => { try{ v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); return true; }catch(e){ return false; } };
 const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
@@ -1360,6 +1359,7 @@ async function autoLogin(){
   const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   if(!ssSet(AUTO, JSON.stringify({state, at:Date.now()}))) return false;
   cache();
+  ssSet(VIEW, JSON.stringify({at:Date.now(), weekStart, filter, date:draft.date, area:draft.area}));
   setSync('busy', 'Anmeldung …');
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({client_id:CLIENT_ID, redirect_uri:appUrl(), response_type:'token',
     scope:SCOPE, prompt:'none', login_hint:last, state}));
@@ -1377,6 +1377,7 @@ function initAuth(tries = 0){
     callback: onToken,
     error_callback: err => {
       pendingSync = false;
+      if(hasToken()){ renderLogin(); sync(); return; }
       setSync('err', err && err.type === 'popup_closed' ? 'Anmeldung abgebrochen' : 'Anmeldung nicht möglich');
       renderLogin();
     }
@@ -1387,11 +1388,27 @@ function initAuth(tries = 0){
   else setSync('err', 'Zum Abgleich tippen');
 }
 /* Muss direkt aus einem Klick aufgerufen werden (Pop-up) */
+function loadGis(){
+  if(window.google && google.accounts && google.accounts.oauth2) return initAuth();
+  if(loadGis.busy) return;
+  loadGis.busy = true;
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client';
+  s.onload = () => { loadGis.busy = false; initAuth(); };
+  s.onerror = () => { loadGis.busy = false; s.remove(); };
+  document.head.append(s);
+}
 function signIn(force){
-  if(!tokenClient){ if(!configured) toast('Die App ist noch nicht eingerichtet (config.js).'); return; }
+  if(!configured){ toast('Die App ist noch nicht eingerichtet (config.js).'); return; }
+  if(!tokenClient){
+    if(!navigator.onLine){ toast('Keine Internetverbindung. Die Anmeldung braucht Internet.'); return; }
+    toast('Verbindung zu Google wird aufgebaut. Bitte gleich noch einmal tippen.');
+    loadGis();
+    return;
+  }
   const last = lsGet(LAST_USER);
   setSync('busy', 'Anmeldung …');
-  tokenClient.requestAccessToken({prompt: force || !last ? 'select_account' : '', login_hint: last || undefined});
+  tokenClient.requestAccessToken({prompt: force || !last ? 'select_account' : '', login_hint: force ? undefined : last || undefined});
 }
 async function onToken(resp){
   if(!resp || resp.error || !resp.access_token){ setSync('err', 'Anmeldung nicht möglich'); renderLogin(); return; }
@@ -1419,7 +1436,7 @@ function switchUser(email, name){
   KEY = newKey;
   resetStore();
   load(); dropRedundantDurs();
-  folderId = null; dataFileId = null;
+  folderId = null; dataFileId = null; reportsFolderId = null; $('lnk-folder').hidden = true;
   if(carry){
     merge(carry); dropRedundantDurs();
     store.dirty = true;
@@ -1428,20 +1445,21 @@ function switchUser(email, name){
   cache();
   if(draft.editId) cancelEdit();
   renderAll();
+  if(prevKey !== 'wochenbericht.v2.local') toast('Jetzt angemeldet als ' + email + '.');
 }
 function resetStore(){
   Object.assign(store, {entries:[], cats:{b:[...DEFAULT_CATS.b], p:[...DEFAULT_CATS.p]}, catsUpdated:0, deleted:{}, samplesDismissed:false,
     profile:{}, profileUpdated:0, dirty:false, lastFileId:null, lastSync:0, dataVersion:null, dataFileId:null});
 }
 function signOut(){
-  if(token && window.google && google.accounts && google.accounts.oauth2){ try{ google.accounts.oauth2.revoke(token, () => {}); }catch(e){} }
-  token = null; tokenExp = 0; user = null; folderId = null; dataFileId = null;
+  const unsaved = store.entries.length > 0 && (store.dirty || !store.lastSync);
+  token = null; tokenExp = 0; user = null; folderId = null; dataFileId = null; reportsFolderId = null; $('lnk-folder').hidden = true;
   lsSet(TOK, null);
   lsSet(LAST_USER, null);
   KEY = 'wochenbericht.v2.local';
-  resetStore(); load(); renderAll(); renderLogin();
+  resetStore(); load(); dropRedundantDurs(); renderAll(); renderLogin();
   setSync('err', 'Nicht angemeldet · tippen');
-  toast('Abgemeldet. Deine Daten liegen weiter in Deinem Drive.');
+  toast(unsaved ? 'Abgemeldet. Nicht gesicherte Einträge dieses Kontos bleiben in diesem Browser.' : 'Abgemeldet. Deine Daten liegen weiter in Deinem Drive.');
 }
 function renderLogin(){
   const card = $('login-card');
@@ -1450,12 +1468,12 @@ function renderLogin(){
     card.hidden = false;
     $('login-title').textContent = 'Einrichtung fehlt';
     $('login-text').textContent = 'In der Datei config.js ist noch keine Google-Client-ID eingetragen. Bis dahin speichert die App nur in diesem Browser.';
-    $('btn-login').hidden = true;
+    $('btn-login').hidden = true; $('btn-other').hidden = true;
   }else if(hasToken()){
     card.hidden = true;
   }else{
     card.hidden = false;
-    $('btn-login').hidden = false;
+    $('btn-login').hidden = false; $('btn-other').hidden = !last;
     $('login-title').textContent = last ? 'Mit Drive verbinden' : 'Mit Google anmelden';
     $('btn-login-label').textContent = last ? 'Weiter als ' + last : 'Mit Google anmelden';
     $('login-text').textContent = last
@@ -1464,6 +1482,7 @@ function renderLogin(){
   }
   $('acct-line').textContent = user ? 'Angemeldet als ' + user.email + '.' : (last ? 'Zuletzt angemeldet als ' + last + '.' : 'Nicht angemeldet.');
   $('btn-logout').hidden = !(user || last);
+  $('btn-switch').hidden = !configured || !(user || last);
   renderCarry();
 }
 
@@ -1642,7 +1661,7 @@ async function doSync(){
   store.dataFileId = dataFileId;
   store.lastSync = Date.now();
   cache();
-  retried = false;
+  retried = false; lastErr = '';
   setSync('ok', 'In Drive gesichert ' + fmtStamp(store.lastSync).slice(7));
 }
 function syncError(e){
@@ -1701,14 +1720,15 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-10';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-11';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
     const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'});
     const m = r.ok && (await r.text()).match(/const VERSION = '([^']+)'/);
     if(!m) throw 0;
-    if(m[1] === APP_VERSION){
+    const num = v => parseInt(String(v).replace('wb-', ''), 10) || 0;
+    if(num(m[1]) <= num(APP_VERSION)){
       $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '') + ' · aktuell';
       if(manual) toast('Du hast die neueste Fassung.');
       return;
@@ -1809,6 +1829,16 @@ function start(){
   load();
   dropRedundantDurs();
   dataFileId = store.dataFileId || null;
+  /* Nach der automatischen Anmeldung dieselbe Woche, denselben Tag und Filter zeigen wie davor */
+  try{
+    const v = JSON.parse(ssGet(VIEW) || 'null'); ssSet(VIEW, null);
+    if(v && Date.now() - v.at < 120000){
+      if(validDate(String(v.weekStart))) weekStart = mondayOf(v.weekStart);
+      if(['all','b','p','f'].includes(v.filter)) filter = v.filter;
+      if(validDate(String(v.date))) draft.date = v.date;
+      if(v.area === 'b' || v.area === 'p') draft.area = v.area;
+    }
+  }catch(e){}
   fillFields(); renderAll();
 
   $('btn-prev').onclick = () => { weekStart = addDays(weekStart, -7); renderWeek(); renderList(); };
@@ -1853,6 +1883,8 @@ function start(){
   });
   $('btn-login').onclick = () => signIn(false);
   $('btn-logout').onclick = signOut;
+  $('btn-switch').onclick = () => signIn(true);
+  $('btn-other').onclick = () => signIn(true);
   $('btn-sync').onclick = syncFromGesture;
   $('sync-chip').onclick = syncFromGesture;
   $('btn-install').onclick = installApp;
