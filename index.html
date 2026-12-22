@@ -32,6 +32,7 @@ button{cursor:pointer}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:500}
 .btn.primary{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
+.btn:disabled{opacity:.4;cursor:not-allowed}
 .note{color:var(--muted);font-size:14px;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -687,11 +688,13 @@ function renderChips(){
   $('btn-save').textContent = draft.editId ? 'Änderung speichern' : 'Eintrag speichern';
   $('btn-cancel').hidden = !draft.editId;
 }
+function renderSave(){ $('btn-save').disabled = !$('f-text').value.trim(); }
 function fillFields(){
   $('f-date').value = draft.date;
   $('f-time').value = draft.time || '';
   $('f-text').value = draft.text;
   $('f-dur').value = draft.dur;
+  renderSave();
 }
 function readFields(){
   draft.date = $('f-date').value;
@@ -940,7 +943,7 @@ function saveEntry(){
   const dur = parseDur(draft.dur);
   const time = validTime(draft.time) ? draft.time : null;
   if(!validDate(draft.date)) return formError('Bitte ein Datum wählen.');
-  if(!text && !draft.cat) return formError('Bitte einen Text eingeben oder eine Kategorie wählen.');
+  if(!text){ renderSave(); return formError('Bitte einen Text eingeben.'); }
   if(Number.isNaN(dur)) return formError('Dauer in Stunden angeben, z. B. 1,5 oder 1:30.');
   formError('');
   if(showingSamples()) store.samplesDismissed = true;
@@ -1737,7 +1740,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-12';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-13';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1863,7 +1866,7 @@ function start(){
   $('btn-today').onclick = () => { weekStart = mondayOf(today()); renderWeek(); renderList(); };
   $('seg-area').onclick = ev => { const a = ev.target.dataset.area; if(!a || a === draft.area) return; draft.area = a; draft.cat = null; $('newcat-row').hidden = true; renderChips(); };
   $('btn-trip').onclick = () => { draft.trip = !formTrip(); renderTrip(); };
-  $('f-text').addEventListener('input', renderTrip);
+  $('f-text').addEventListener('input', () => { renderTrip(); renderSave(); if(!$('form-err').hidden) formError(''); });
   $('seg-filter').onclick = ev => { const f = ev.target.dataset.filter; if(!f) return; filter = f; renderList(); };
   $('btn-cat-edit').onclick = () => { catEdit = !catEdit; $('newcat-row').hidden = true; renderChips(); };
   $('btn-newcat-ok').onclick = addCat;
