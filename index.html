@@ -262,6 +262,8 @@ button{cursor:pointer}
   </div>
 </section>
 
+<p class="note" style="text-align:center"><span id="ver-text"></span> · <button class="linkbtn" id="btn-update" type="button">Nach neuer Fassung suchen</button></p>
+
 </main>
 
 <style>
@@ -1358,8 +1360,34 @@ function installApp(){
   installEvt.prompt();
   installEvt.userChoice.finally(() => { installEvt = null; $('btn-install').hidden = true; });
 }
-if('serviceWorker' in navigator && location.protocol === 'https:'){
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:'){
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => r.update()).catch(() => {}));
+}
+
+/* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
+const APP_VERSION = 'wb-4';   /* immer gleich wie VERSION in sw.js */
+let updateSeen = false;
+async function checkVersion(manual){
+  try{
+    const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'});
+    const m = r.ok && (await r.text()).match(/const VERSION = '([^']+)'/);
+    if(!m) throw 0;
+    if(m[1] === APP_VERSION){
+      $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '') + ' · aktuell';
+      if(manual) toast('Du hast die neueste Fassung.');
+      return;
+    }
+    $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '') + ' · neue Fassung ' + m[1].replace('wb-', '') + ' verfügbar';
+    $('btn-update').textContent = 'Neue Fassung laden';
+    $('btn-update').onclick = loadUpdate;
+    if(!updateSeen || manual){ updateSeen = true; toast('Neue Fassung verfügbar.', 'Jetzt laden', loadUpdate); }
+  }catch(e){ if(manual) toast('Prüfung gerade nicht möglich. Bitte mit Internet noch einmal versuchen.'); }
+}
+async function loadUpdate(){
+  readFields();
+  if(draft.text.trim() && !loadUpdate.ok){ loadUpdate.ok = true; toast('Dein angefangener Eintrag ist noch nicht gespeichert.', 'Trotzdem laden', loadUpdate); return; }
+  try{ await fetch('./', {cache:'reload'}); await fetch('index.html', {cache:'reload'}); }catch(e){}
+  location.reload();
 }
 if(window.matchMedia && matchMedia('(display-mode: standalone)').matches) $('inst-note').textContent = 'Die App läuft bereits als installierte App.';
 
@@ -1445,6 +1473,10 @@ function start(){
 
   setupDictation();
   initAuth();
+  $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '');
+  $('btn-update').onclick = () => checkVersion(true);
+  checkVersion(false);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkVersion(false); });
 }
 
 /* PDF zusätzlich in Drive ablegen (Unterordner „Berichte“) */

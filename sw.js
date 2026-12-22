@@ -1,10 +1,10 @@
-/* Service Worker: App offline startbar machen. Bei Updates VERSION erhöhen. */
-const VERSION = 'wb-3';
+/* Service Worker: App offline startbar machen. Bei Updates VERSION hier und APP_VERSION in index.html erhöhen. */
+const VERSION = 'wb-4';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const CDN = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -15,7 +15,9 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   /* Eigene Dateien: erst Netz (immer aktuell), sonst Zwischenspeicher */
   if(url.origin === location.origin){
-    e.respondWith(fetch(req).then(res => {
+    if(url.searchParams.has('t')) return;   /* Versionsprüfung geht immer direkt ins Netz */
+    /* no-cache: beim Server nachfragen statt die alte Kopie des Browsers zu nehmen */
+    e.respondWith(fetch(req, {cache:'no-cache'}).then(res => {
       const copy = res.clone();
       if(res.ok) caches.open(VERSION).then(c => c.put(req, copy));
       return res;
