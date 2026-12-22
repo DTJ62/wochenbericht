@@ -1122,6 +1122,52 @@ const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null
 const lsSet = (k, v) => { try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
 const hasToken = () => !!token && Date.now() < tokenExp;
 
+/* ---------- Automatische Anmeldung ----------
+   Ohne Klick und ohne Pop-up: kurze Weiterleitung zu Google (prompt=none) und zurück.
+   Klappt das nicht, bleibt der Knopf zum Anmelden. */
+const TOK = 'wochenbericht.token', AUTO = 'wochenbericht.auto';
+const ssGet = k => { try{ return sessionStorage.getItem(k); }catch(e){ return null; } };
+const ssSet = (k, v) => { try{ v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); return true; }catch(e){ return false; } };
+const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+let autoFailed = false;
+function saveToken(){ lsSet(TOK, token && user ? JSON.stringify({t:token, e:tokenExp, u:user.email}) : null); }
+function restoreToken(){
+  try{
+    const o = JSON.parse(lsGet(TOK) || 'null');
+    if(o && o.t && o.e > Date.now() + 60000 && o.u === lsGet(LAST_USER)){ token = o.t; tokenExp = o.e; user = {email:o.u, name:o.u}; return true; }
+  }catch(e){}
+  lsSet(TOK, null);
+  return false;
+}
+/* Antwort von Google aus der Adresse lesen; true, wenn die Anmeldung läuft */
+function readAuthReturn(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(!h.has('state') || !(h.has('access_token') || h.has('error'))) return false;
+  history.replaceState(null, '', location.pathname);
+  const a = JSON.parse(ssGet(AUTO) || '{}');
+  ssSet(AUTO, JSON.stringify({at:a.at || Date.now()}));
+  if(!a.state || a.state !== h.get('state') || h.has('error')){ autoFailed = true; return false; }
+  onToken({access_token:h.get('access_token'), expires_in:h.get('expires_in')});
+  return true;
+}
+const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('sheet').hidden || !$('pv').hidden; };
+async function autoLogin(){
+  const last = lsGet(LAST_USER);
+  if(!configured || !last || hasToken() || autoFailed || !navigator.onLine || document.visibilityState !== 'visible' || formBusy()) return false;
+  if(!$('toast').hidden && !$('toast-act').hidden){ setTimeout(autoLogin, 2000); return false; }
+  const a = JSON.parse(ssGet(AUTO) || '{}');
+  if(a.at && Date.now() - a.at < 60000) return false;
+  try{ const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return false; }catch(e){ return false; }
+  if(hasToken() || formBusy()) return false;
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  if(!ssSet(AUTO, JSON.stringify({state, at:Date.now()}))) return false;
+  cache();
+  setSync('busy', 'Anmeldung …');
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({client_id:CLIENT_ID, redirect_uri:appUrl(), response_type:'token',
+    scope:SCOPE, prompt:'none', login_hint:last, state}));
+  return true;
+}
+
 function initAuth(tries = 0){
   if(!configured){ renderLogin(); setSync('err', 'Noch nicht eingerichtet'); return; }
   if(!(window.google && google.accounts && google.accounts.oauth2)){
@@ -1138,6 +1184,7 @@ function initAuth(tries = 0){
     }
   });
   renderLogin();
+  if(hasToken()) return;
   if(!user) setSync('err', 'Nicht angemeldet · tippen');
   else setSync('err', 'Zum Abgleich tippen');
 }
@@ -1157,6 +1204,8 @@ async function onToken(resp){
     const email = String(about.user && about.user.emailAddress || '').toLowerCase();
     switchUser(email, about.user && about.user.displayName);
   }catch(e){ return syncError(e); }
+  autoFailed = false;
+  saveToken();
   renderLogin();
   sync();
 }
@@ -1189,6 +1238,7 @@ function resetStore(){
 function signOut(){
   if(token && window.google && google.accounts && google.accounts.oauth2){ try{ google.accounts.oauth2.revoke(token, () => {}); }catch(e){} }
   token = null; tokenExp = 0; user = null; folderId = null; dataFileId = null;
+  lsSet(TOK, null);
   lsSet(LAST_USER, null);
   KEY = 'wochenbericht.v2.local';
   resetStore(); load(); renderAll(); renderLogin();
@@ -1238,7 +1288,7 @@ async function api(url, opts = {}){
   let r;
   try{ r = await fetch(url, {...opts, headers:{Authorization:'Bearer ' + token, ...(opts.headers || {})}}); }
   catch(e){ throw {code:'offline'}; }
-  if(r.status === 401){ token = null; tokenExp = 0; throw {code:'auth'}; }
+  if(r.status === 401){ token = null; tokenExp = 0; lsSet(TOK, null); setTimeout(autoLogin, 500); throw {code:'auth'}; }
   if(r.status === 403 || r.status === 429){
     const t = await r.text().catch(() => '');
     throw {code: /rate|quota/i.test(t) || r.status === 429 ? 'rate' : 'forbidden', message:t};
@@ -1382,8 +1432,7 @@ function syncFromGesture(){
 function afterChange(){
   if(!configured) return;
   if(hasToken()) scheduleSync(300);
-  else if(tokenClient && lsGet(LAST_USER) && navigator.userActivation && navigator.userActivation.isActive) signIn(false);
-  else { setSync('err', 'Nicht gesichert · tippen'); renderLogin(); }
+  else { setSync('err', 'Nicht gesichert · tippen'); renderLogin(); setTimeout(autoLogin, 1500); }
 }
 
 /* ---------- Installation als App ---------- */
@@ -1400,7 +1449,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-5';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-6';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1505,11 +1554,14 @@ function start(){
   $('btn-sync').onclick = syncFromGesture;
   $('sync-chip').onclick = syncFromGesture;
   $('btn-install').onclick = installApp;
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && hasToken()) scheduleSync(200); });
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') return; if(hasToken()) scheduleSync(200); else autoLogin(); });
   addEventListener('online', () => { if(hasToken() && store.dirty) scheduleSync(200); });
 
   setupDictation();
+  const back = configured && readAuthReturn();
+  if(!back && configured && restoreToken()){ renderLogin(); sync(); }
   initAuth();
+  if(!back && !hasToken()) autoLogin();
   $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '');
   $('btn-update').onclick = () => checkVersion(true);
   checkVersion(false);
