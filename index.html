@@ -349,6 +349,8 @@ button{cursor:pointer}
   <div class="pv-pages" id="pv-pages"><p class="pv-msg">Vorschau wird erstellt …</p></div>
   <div class="mailbox" id="mailbox" hidden>
     <strong>Bericht per E-Mail senden</strong>
+    <p class="note" id="mb-why" hidden>Eine Mail-App übernimmt aus dieser App entweder die Empfänger oder den Anhang, nicht beides zugleich. Wähle einen der beiden Wege.</p>
+    <strong id="mb-a" hidden>Weg A · Empfänger sind eingetragen, PDF selbst anhängen</strong>
     <ol>
       <li>„PDF speichern“ tippen. Das PDF landet im Download-Ordner.</li>
       <li>„E-Mail-App öffnen“: Empfänger, Betreff und Text sind eingetragen.</li>
@@ -361,6 +363,9 @@ button{cursor:pointer}
     </div>
     <textarea id="mb-text" readonly hidden aria-label="Mail-Text" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font-size:14px"></textarea>
     <p class="note" id="mb-note"></p>
+    <strong id="mb-b" hidden>Weg B · PDF hängt an, Empfänger selbst eintragen</strong>
+    <p class="note" id="mb-b-note" hidden></p>
+    <div class="actions" id="mb-b-act" hidden><button class="btn" id="mb-share" type="button">Teilen mit Anhang</button></div>
     <p class="note"><button class="linkbtn" id="mb-drive" type="button">PDF zusätzlich in Drive ablegen</button> <a id="mb-drivelink" hidden target="_blank" rel="noopener">In Drive öffnen</a></p>
   </div>
 </div>
@@ -1219,31 +1224,40 @@ function copyMail(){
   const fallback = () => { const t = $('mb-text'); t.value = text; t.hidden = false; t.focus(); t.select(); toast('Text markiert. Bitte von Hand kopieren.'); };
   try{ navigator.clipboard.writeText(text).then(() => toast('Mail-Text kopiert.'), fallback); }catch(e){ fallback(); }
 }
-/* Android/iPhone: PDF direkt an die Mail-App übergeben (Teilen-Menü) */
-async function sharePdf(){
-  if(!pvBlob || !pvWeek) return;
-  const file = new File([pvBlob], pdfName(pvWeek), {type:'application/pdf'});
-  const m = mailParts(pvWeek);
-  let canFiles = false;
-  try{ canFiles = !!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
-  if(canFiles){
-    try{
-      await navigator.share({files:[file], title:m.subject, text:m.body});
-      if(m.rcpt.length || m.cc.length || m.bcc.length){
-        const lines = [m.rcpt.length ? 'An: ' + m.rcpt.join(', ') : '', m.cc.length ? 'Cc: ' + m.cc.join(', ') : '', m.bcc.length ? 'Bcc: ' + m.bcc.join(', ') : ''].filter(Boolean).join('\n');
-        toast('Adressen in der Mail eintragen.', 'Adressen kopieren', () => { try{ navigator.clipboard.writeText(lines); }catch(e){} });
-      }
-      return;
-    }catch(e){
-      if(e && e.name === 'AbortError') return;
-    }
-  }
-  showMailbox();
+/* Das Teilen-Menü (Android/iPhone) übergibt PDF, Betreff und Text an die Mail-App, aber keine Empfänger:
+   dafür gibt es in Web-Apps kein Feld. Ein mailto-Link übergibt die Empfänger, aber keinen Anhang.
+   Sind Empfänger hinterlegt, stehen deshalb beide Wege zur Wahl. */
+const pvFile = () => new File([pvBlob], pdfName(pvWeek), {type:'application/pdf'});
+function canShareFiles(){
+  try{ return !!(pvBlob && navigator.canShare && navigator.canShare({files:[pvFile()]})); }catch(e){ return false; }
 }
-function showMailbox(){
+async function shareNow(){
+  if(!pvBlob || !pvWeek) return;
+  const m = mailParts(pvWeek);
+  /* Adressen aus „An“ vorab in die Zwischenablage, zum Einfügen in der Mail-App */
+  if(m.rcpt.length){
+    try{ await Promise.race([navigator.clipboard.writeText(m.rcpt.join(', ')), new Promise(r => setTimeout(r, 400))]); }catch(e){}
+  }
+  try{
+    await navigator.share({files:[pvFile()], title:m.subject, text:m.body});
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+    showMailbox(false);
+    toast('Teilen hat nicht geklappt. Bitte PDF speichern und in der Mail anhängen.');
+  }
+}
+function sharePdf(){
+  if(!pvBlob || !pvWeek) return;
+  const m = mailParts(pvWeek), can = canShareFiles();
+  if(can && !(m.rcpt.length || m.cc.length || m.bcc.length)) return shareNow();
+  showMailbox(can);
+}
+function showMailbox(two){
   if(!pvWeek) return;
   const mb = $('mailbox');
   mb.hidden = false;
+  two = two === true;
+  for(const id of ['mb-why', 'mb-a', 'mb-b', 'mb-b-note', 'mb-b-act']) $(id).hidden = !two;
   $('mb-open').href = mailHref(pvWeek);
   $('mb-drivelink').hidden = true; $('mb-text').hidden = true;
   const btn = $('mb-drive'); btn.disabled = false; btn.textContent = 'PDF zusätzlich in Drive ablegen';
@@ -1252,6 +1266,9 @@ function showMailbox(){
   $('mb-note').textContent = mp.rcpt.length
     ? 'An: ' + mp.rcpt.join(', ') + (mp.cc.length ? ' · Cc: ' + mp.cc.join(', ') : '') + (mp.bcc.length ? ' · Bcc: ' + mp.bcc.join(', ') : '')
     : 'Tipp: Empfänger, Cc und Bcc trägst Du unter dem Zahnrad ein.';
+  $('mb-b-note').textContent = 'Betreff und Text sind eingetragen. Empfänger gibt das Teilen-Menü nicht weiter.'
+    + (mp.rcpt.length ? ' Die Adressen aus „An“ liegen danach in der Zwischenablage: in der Mail das Feld „An“ lang drücken und „Einfügen“ wählen.' : '')
+    + (mp.cc.length || mp.bcc.length ? ' Cc und Bcc bitte von Hand eintragen.' : '');
   mb.scrollIntoView({block:'end'});
 }
 
@@ -1720,7 +1737,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-11';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-12';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1870,6 +1887,7 @@ function start(){
   $('pv-save').hidden = false; $('pv-save').onclick = savePvBlob;
   $('mb-save').onclick = savePvBlob;
   $('mb-copy').onclick = copyMail;
+  $('mb-share').onclick = shareNow;
   $('mb-drive').onclick = pdfToDrive;
   $('btn-restore').onclick = () => $('f-restore').click();
   $('f-restore').onchange = ev => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if(f) restoreBackup(f); };
