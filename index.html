@@ -1481,7 +1481,10 @@ async function api(url, opts = {}){
   if(r.status === 401){ token = null; tokenExp = 0; lsSet(TOK, null); setTimeout(autoLogin, 500); throw {code:'auth'}; }
   if(r.status === 403 || r.status === 429){
     const t = await r.text().catch(() => '');
-    throw {code: /rate|quota/i.test(t) || r.status === 429 ? 'rate' : 'forbidden', message:t};
+    let reason = '', message = '';
+    try{ const j = JSON.parse(t).error; message = String(j.message || ''); reason = String((j.errors && j.errors[0] && j.errors[0].reason) || j.status || ''); }catch(e){ message = t.slice(0, 200); }
+    const rate = r.status === 429 || /^(rateLimitExceeded|userRateLimitExceeded)$/.test(reason);
+    throw {code: rate ? 'rate' : 'forbidden', status:r.status, reason, message};
   }
   if(!r.ok) throw {code:'http', status:r.status, message: await r.text().catch(() => '')};
   return r;
@@ -1599,10 +1602,20 @@ function syncError(e){
   if(c === 'offline'){ setSync('err', 'Offline · ' + (store.dirty ? 'wird später gesichert' : 'tippen zum Abgleich')); return; }
   if(c === 'rate' && !retried){ retried = true; setSync('busy', 'Drive ausgelastet, versuche erneut …'); scheduleSync(5000 + Math.random()*3000); return; }
   setSync('err', 'Nicht gesichert · tippen zum Wiederholen');
-  $('drive-detail').textContent = c === 'forbidden'
-    ? 'Google verweigert den Zugriff. Prüfe in der Google Cloud Console, ob die Drive-API aktiviert ist und Du als Testnutzer eingetragen bist.'
-    : 'Der Abgleich mit Drive hat nicht geklappt. Deine Einträge bleiben auf diesem Gerät, bis es wieder klappt.';
+  const busy = 'Google begrenzt gerade die Zahl der Anfragen. Bitte in ein paar Minuten noch einmal versuchen.';
+  const why = {
+    storageQuotaExceeded:'Der Google-Speicher dieses Kontos ist voll, oder das Konto hat keinen Drive-Speicher. Bitte unter drive.google.com prüfen.',
+    accessNotConfigured:'Die Google Drive API ist im Google-Cloud-Projekt nicht aktiviert.',
+    insufficientPermissions:'Bei der Anmeldung wurde der Zugriff auf Google Drive nicht erteilt. Bitte abmelden, neu anmelden und den Drive-Zugriff bestätigen.',
+    domainPolicy:'Der Administrator dieses Google-Kontos erlaubt keine Drive-Apps.',
+    rateLimitExceeded:busy, userRateLimitExceeded:busy,
+    dailyLimitExceeded:'Das Tageslimit des Google-Projekts ist erreicht.'
+  }[e && e.reason] || (c === 'forbidden' ? 'Google verweigert den Zugriff auf Drive.' : 'Der Abgleich mit Drive hat nicht geklappt.');
+  const tech = e && (e.reason || e.message) ? ' Meldung: ' + [e.status, e.reason, String(e.message || '').slice(0, 160)].filter(Boolean).join(' · ') : '';
+  $('drive-detail').textContent = why + ' Deine Einträge bleiben auf diesem Gerät, bis es wieder klappt.' + tech;
+  if(why + tech !== lastErr){ lastErr = why + tech; toast(why + tech, 'OK', () => {}); }
 }
+let lastErr = '';
 function sync(){
   syncChain = syncChain.then(doSync).catch(syncError);
   return syncChain;
@@ -1615,7 +1628,7 @@ function scheduleSync(ms){
 function syncFromGesture(){
   if(!configured) return;
   if(!hasToken()){ signIn(false); return; }
-  retried = false;
+  retried = false; lastErr = '';
   sync();
 }
 /* Wird von persist() nach jeder Änderung aufgerufen */
@@ -1639,7 +1652,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-8';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-9';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
