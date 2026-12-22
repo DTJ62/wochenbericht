@@ -219,6 +219,7 @@ button{cursor:pointer}
     <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
     <button class="linkbtn" id="btn-sample-off" type="button">Beispiele entfernen</button>
   </div>
+  <p class="note warn" id="hints" hidden></p>
   <div id="list"></div>
 </section>
 
@@ -235,6 +236,8 @@ button{cursor:pointer}
     <button class="btn primary" id="btn-preview" type="button">PDF-Vorschau</button>
     <button class="btn" id="btn-pdf" type="button" hidden>PDF speichern</button>
     <button class="btn" id="btn-copy" type="button">Als Text kopieren</button>
+    <button class="btn" id="btn-month" type="button">Monatsübersicht</button>
+    <button class="btn" id="btn-xlsx" type="button">Excel-Export</button>
   </div>
   <p class="note" id="pdf-note">PDF-Export wird vorbereitet …</p>
   <textarea id="report-text" readonly hidden aria-label="Bericht als Text"></textarea>
@@ -349,6 +352,27 @@ button{cursor:pointer}
     <textarea id="mb-text" readonly hidden aria-label="Mail-Text" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font-size:14px"></textarea>
     <p class="note" id="mb-note"></p>
     <p class="note"><button class="linkbtn" id="mb-drive" type="button">PDF zusätzlich in Drive ablegen</button> <a id="mb-drivelink" hidden target="_blank" rel="noopener">In Drive öffnen</a></p>
+  </div>
+</div>
+
+<style>
+.toast{z-index:30}
+.day h3 .linkbtn{margin-left:auto;font:400 13px var(--body);padding:0 2px}
+.none .linkbtn{display:block;padding:6px 0 0}
+.gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--danger);border-left:2px dashed var(--danger);margin-left:14px;padding:1px 0 1px 10px}
+.gap .linkbtn{color:inherit;font-size:13px;padding:2px 0}
+#dlg-body{display:flex;flex-direction:column;gap:12px}
+#dlg table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#dlg th,#dlg td{text-align:left;padding:6px 0;border-bottom:1px solid var(--line);font-weight:inherit}
+#dlg th{font-size:12px;color:var(--muted)}
+#dlg td .note{font-size:12px}
+#dlg .n{text-align:right;padding-left:10px;white-space:nowrap}
+</style>
+<div class="sheet-bg" id="dlg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h2 id="dlg-title"></h2>
+    <div id="dlg-body"></div>
+    <div class="actions"><button class="btn" id="dlg-close" type="button">Schließen</button></div>
   </div>
 </div>
 
@@ -661,11 +685,171 @@ function readFields(){
   draft.dur = $('f-dur').value;
 }
 /* Arbeits- und Fahrzeit der Woche: nur Anzeige in der App, nie in PDF oder Text-Bericht */
-function workStats(){
+/* ---------- Lücken, Tag kopieren, Monatsübersicht, Excel ---------- */
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const hm = m => Math.floor(m / 60) + ':' + pad(m % 60);
+const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
+const entriesOn = date => store.entries.filter(e => e.date === date);
+const monthDates = ym => { const [y, m] = ym.split('-').map(Number); return [...Array(new Date(y, m, 0).getDate())].map((_, i) => ym + '-' + pad(i + 1)); };
+function openDlg(title, ...nodes){ $('dlg-title').textContent = title; $('dlg-body').replaceChildren(...nodes.filter(Boolean)); $('dlg').hidden = false; $('dlg-close').focus(); }
+function closeDlg(){ $('dlg').hidden = true; }
+/* Prüft den Tagesverlauf: v = alle Einträge eines Tages aus dayView */
+function dayGaps(v, date){
+  const out = [], timed = v.filter(e => e.time);
+  timed.forEach((e, i) => {
+    const next = timed[i + 1];
+    if(!e.eff){ if(next || date < today()) out.push({id:e.id, kind:'open', text:'Ohne Dauer'}); return; }
+    if(!next) return;
+    const end = toMin(e.time) + e.eff, d = toMin(next.time) - end;
+    if(d > 0) out.push({id:e.id, kind:'gap', text:'Lücke ' + fromMin(end) + '–' + next.time + ' (' + fmtDur(d) + ')'});
+    if(d < 0) out.push({id:e.id, kind:'over', text:'Überschneidung mit dem nächsten Eintrag (' + fmtDur(-d) + ')'});
+  });
+  for(const e of v) if(!e.time) out.push({id:e.id, kind:'notime', text:'Ohne Uhrzeit'});
+  return out;
+}
+function weekHints(){
+  if(showingSamples()) return '';
+  const c = {gap:0, over:0, open:0, notime:0}, empty = [], t = today(), p = [];
+  for(let i = 0; i < 7; i++){
+    const date = addDays(weekStart, i), v = dayView(entriesOn(date));
+    if(!v.length){ if(i < 5 && date < t) empty.push(DAYS[i]); continue; }
+    for(const g of dayGaps(v, date)) c[g.kind]++;
+  }
+  const add = (n, one, many) => { if(n) p.push(n === 1 ? one : n + ' ' + many); };
+  add(c.gap, '1 Lücke', 'Lücken'); add(c.over, '1 Überschneidung', 'Überschneidungen');
+  add(c.open, '1 Eintrag ohne Dauer', 'Einträge ohne Dauer'); add(c.notime, '1 Eintrag ohne Uhrzeit', 'Einträge ohne Uhrzeit');
+  if(empty.length && empty.length < 5) p.push(empty.join(', ') + ' ohne Einträge');
+  return p.join(' · ');
+}
+function autoDur(id){
+  const e = store.entries.find(x => x.id === id);
+  if(!e) return;
+  const old = e.dur;
+  e.dur = null; e.updated = Date.now(); persist(); renderList();
+  toast('Dauer läuft jetzt bis zum nächsten Eintrag.', 'Rückgängig', () => {
+    const x = store.entries.find(y => y.id === id);
+    if(x){ x.dur = old; x.updated = Date.now(); persist(); renderList(); }
+  });
+}
+function gapNode(g, e){
+  const fix = g.kind === 'gap' || g.kind === 'over';
+  return el('li', {class:'gap'}, el('span', {text:g.text}),
+    fix && !e.dur ? null : el('button', {type:'button', class:'linkbtn', onclick:() => fix ? autoDur(e.id) : startEdit(e.id)}, g.kind === 'gap' ? 'Lücke schließen' : g.kind === 'over' ? 'Dauer anpassen' : 'Bearbeiten'));
+}
+function copyDay(from, to){
+  const src = dayView(entriesOn(from)), now = Date.now(), ids = [];
+  if(!src.length) return;
+  src.forEach((e, i) => { const id = uid() + i; ids.push(id); store.entries.push({id, date:to, time:e.time, area:e.area, cat:e.cat, text:e.text, dur:e.dur, trip:e.trip, created:now + i, updated:now}); });
+  store.samplesDismissed = true;
+  persist(); weekStart = mondayOf(to); renderAll();
+  toast((ids.length === 1 ? '1 Eintrag' : ids.length + ' Einträge') + ' nach ' + dayName(to) + ' ' + fmtShort(to) + ' kopiert.', 'Rückgängig', () => {
+    store.entries = store.entries.filter(e => !ids.includes(e.id));
+    for(const id of ids) store.deleted[id] = Date.now();
+    persist(); renderAll();
+  });
+}
+function openCopy(from){
+  const t = today(), n = entriesOn(from).length;
+  const inp = el('input', {type:'date', id:'cp-date', value:from !== t && !entriesOn(t).length ? t : addDays(from, 1)}), note = el('p', {class:'note'});
+  const upd = () => { const k = validDate(inp.value) ? entriesOn(inp.value).length : 0; note.textContent = k ? 'Am Zieltag ' + (k === 1 ? 'steht schon 1 Eintrag' : 'stehen schon ' + k + ' Einträge') + '. Die kopierten kommen dazu.' : ''; };
+  inp.oninput = upd; upd();
+  openDlg(dayName(from) + ' ' + fmtShort(from) + ' kopieren', el('div', {class:'field'}, el('label', {for:'cp-date', text:'Kopieren nach'}), inp), note,
+    el('button', {type:'button', class:'btn primary', onclick:() => {
+      if(!validDate(inp.value) || inp.value === from){ note.textContent = 'Bitte einen anderen Tag wählen.'; return; }
+      closeDlg(); copyDay(from, inp.value);
+    }}, (n === 1 ? '1 Eintrag' : n + ' Einträge') + ' kopieren'));
+}
+function monthData(ym){
+  const dates = monthDates(ym), weeks = [], t = workStats(dates), d = s => s ? hm(s) : '–';
+  for(const x of dates){ const k = mondayOf(x); let w = weeks.find(y => y.k === k); if(!w) weeks.push(w = {k, dates:[]}); w.dates.push(x); }
+  const row = (label, s) => [label, String(s.days), d(s.work), d(s.trip), d(s.priv)];
+  const rows = weeks.map(w => row('KW ' + isoWeek(w.k).week + ' · ' + fmtShort(w.dates[0]).slice(0, 3) + '–' + fmtShort(w.dates.at(-1)), workStats(w.dates)));
+  rows.push(row('Summe', t), ['Ø pro Arbeitstag', '', t.days ? d(Math.round(t.work / t.days)) : '–', t.days ? d(Math.round(t.trip / t.days)) : '–', '']);
+  return {ym, dates, name:MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4), head:['Woche','Tage','Arbeit','Fahrt ber.','Fahrt priv.'], rows};
+}
+function openMonth(ym){
+  const m = monthData(ym || addDays(weekStart, 3).slice(0, 7)), n = m.rows.length;
+  const go = k => { const x = new Date(+m.ym.slice(0, 4), +m.ym.slice(5) - 1 + k, 1); openMonth(x.getFullYear() + '-' + pad(x.getMonth() + 1)); };
+  const tr = (cells, tag, bold) => el('tr', bold ? {style:'font-weight:600'} : null, cells.map((c, i) => i ? el(tag, {class:'n', text:c}) : el(tag, null, c.split(' · ')[0], c.includes(' · ') ? el('div', {class:'note', text:c.split(' · ')[1]}) : null)));
+  openDlg('Monatsübersicht',
+    el('div', {class:'week'}, el('button', {type:'button', class:'nav', 'aria-label':'Vorheriger Monat', onclick:() => go(-1)}, '‹'),
+      el('div', {class:'label'}, el('div', {class:'kw', text:m.name})), el('button', {type:'button', class:'nav', 'aria-label':'Nächster Monat', onclick:() => go(1)}, '›')),
+    el('div', {style:'overflow-x:auto'}, el('table', null, tr(m.head, 'th'), m.rows.map((r, i) => tr(r, 'td', i >= n - 2)))),
+    el('p', {class:'note', text:'Stunden:Minuten. Arbeitszeit ohne Fahrten. Als Arbeitstag zählt jeder Tag mit beruflichen Zeiten.'}),
+    el('div', {class:'actions'}, el('button', {type:'button', class:'btn primary', onclick:() => monthPdf(m)}, 'Als PDF speichern'),
+      el('button', {type:'button', class:'btn', onclick:() => exportXlsx(m.dates[0], m.dates.at(-1))}, 'Als Excel speichern')));
+}
+function monthPdf(m){
+  if(!downloads) return toast('Speichern ist in dieser Ansicht nicht möglich.');
+  if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
+  const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), P = store.profile || {}, n = m.rows.length;
+  let y = 46;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(22, 38, 43); doc.text(pdfSafe('Monatsübersicht ' + m.name), 18, 24);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(92, 111, 117);
+  doc.text(pdfSafe([P.name, P.org].filter(Boolean).join('  |  ') || 'Wochenbericht'), 18, 31);
+  const line = (cells, bold) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(22, 38, 43);
+    cells.forEach((c, i) => doc.text(pdfSafe(c), [18, 92, 120, 158, 192][i], y, i ? {align:'right'} : undefined));
+    doc.setDrawColor(213, 220, 222); doc.setLineWidth(0.3); doc.line(18, y + 2.8, 192, y + 2.8); y += 8.5;
+  };
+  line(['Woche','Arbeitstage','Arbeitszeit','Fahrzeit beruflich','Fahrzeit privat'], true);
+  m.rows.forEach((r, i) => line(r, i >= n - 2));
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(92, 111, 117);
+  doc.text(pdfSafe('Zeiten in Stunden:Minuten. Arbeitszeit ohne Fahrten. Als Arbeitstag zählt jeder Tag mit beruflichen Zeiten. Erstellt am ' + fmtLong(today()) + '.'), 18, y + 3);
+  downloads.save({filename:'Monatsuebersicht_' + m.ym + '.pdf', data:doc.output('blob')}).then(() => toast('PDF gespeichert.'), saveError);
+}
+function loadXlsx(){
+  return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = () => ok(window.XLSX); s.onerror = () => { s.remove(); no(); };
+    document.head.append(s);
+  });
+}
+async function exportXlsx(from, to){
+  if(!downloads) return toast('Speichern ist in dieser Ansicht nicht möglich.');
+  const dates = [...new Set(store.entries.map(e => e.date))].filter(d => d >= from && d <= to).sort();
+  if(!dates.length) return toast('In diesem Zeitraum gibt es keine Einträge.');
+  let X;
+  try{ X = await loadXlsx(); }catch(e){ return toast('Excel-Baustein nicht geladen. Bitte mit Internet noch einmal versuchen.'); }
+  const D = s => ({t:'n', v:Math.round((parse(s) - new Date(1899, 11, 30, 12)) / 864e5), z:'dd.mm.yyyy'});
+  const T = (m, z) => m == null ? null : {t:'n', v:m / 1440, z:z || '[h]:mm'};
+  const a = [['Datum','Wochentag','KW','Beginn','Ende','Dauer','Stunden','Bereich','Fahrt','Kategorie','Tätigkeit']];
+  const b = [['Datum','Wochentag','Arbeitszeit','Fahrzeit beruflich','Fahrzeit privat','Einträge']], sum = {work:0, trip:0, priv:0, n:0};
+  for(const d of dates){
+    const v = dayView(entriesOn(d)), s = workStats([d]);
+    for(const e of v) a.push([D(d), dayName(d), isoWeek(d).week, e.time ? T(toMin(e.time), 'hh:mm') : null, e.end ? T(toMin(e.end), 'hh:mm') : null, e.eff ? T(e.eff) : null,
+      e.eff ? {t:'n', v:Math.round(e.eff / 0.6) / 100, z:'0.00'} : null, AREA[e.area], isTrip(e) ? 'ja' : 'nein', e.cat || null, e.text]);
+    b.push([D(d), dayName(d), T(s.work), T(s.trip), T(s.priv), v.length]);
+    sum.work += s.work; sum.trip += s.trip; sum.priv += s.priv; sum.n += v.length;
+  }
+  const n = b.length, S = (c, v) => ({...T(v), f:'SUM(' + c + '2:' + c + n + ')'});
+  b.push(['Summe', null, S('C', sum.work), S('D', sum.trip), S('E', sum.priv), {t:'n', v:sum.n, f:'SUM(F2:F' + n + ')'}]);
+  const wb = X.utils.book_new(), s1 = X.utils.aoa_to_sheet(a), s2 = X.utils.aoa_to_sheet(b);
+  s1['!cols'] = [11, 12, 5, 8, 8, 8, 9, 10, 6, 16, 60].map(w => ({wch:w})); s2['!cols'] = [11, 12, 12, 18, 14, 9].map(w => ({wch:w}));
+  X.utils.book_append_sheet(wb, s1, 'Einträge'); X.utils.book_append_sheet(wb, s2, 'Tage');
+  const blob = new Blob([X.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  downloads.save({filename:'Wochenbericht_' + dates[0] + '_bis_' + dates.at(-1) + '.xlsx', data:blob}).then(() => toast('Excel-Datei gespeichert.'), saveError);
+}
+function openXlsx(){
+  const a = el('input', {type:'date', id:'x-from', value:weekStart}), b = el('input', {type:'date', id:'x-to', value:addDays(weekStart, 6)}), note = el('p', {class:'note'});
+  const md = monthDates(addDays(weekStart, 3).slice(0, 7)), all = store.entries.map(e => e.date).sort();
+  const quick = (label, f, t) => el('button', {type:'button', class:'chip', onclick:() => { a.value = f; b.value = t; note.textContent = ''; }}, label);
+  openDlg('Excel-Export',
+    el('div', {class:'chips'}, quick('Diese Woche', weekStart, addDays(weekStart, 6)), quick(MONTHS[+md[0].slice(5, 7) - 1], md[0], md.at(-1)), all.length ? quick('Alles', all[0], all.at(-1)) : null),
+    el('div', {class:'row'}, el('div', {class:'field'}, el('label', {for:'x-from', text:'Von'}), a), el('div', {class:'field'}, el('label', {for:'x-to', text:'Bis'}), b)),
+    note,
+    el('button', {type:'button', class:'btn primary', onclick:() => {
+      if(!validDate(a.value) || !validDate(b.value) || a.value > b.value){ note.textContent = 'Bitte einen gültigen Zeitraum wählen.'; return; }
+      exportXlsx(a.value, b.value);
+    }}, 'Excel-Datei speichern'),
+    el('p', {class:'note', text:'Enthält alle Einträge des Zeitraums, beruflich und privat, dazu ein Blatt mit den Summen pro Tag.'}));
+}
+function workStats(dates = [...Array(7)].map((_, i) => addDays(weekStart, i))){
   const sum = l => l.reduce((s,e) => s + (e.eff || 0), 0);
   const w = {days:0, work:0, trip:0, priv:0, open:0};
-  for(let i = 0; i < 7; i++){
-    const date = addDays(weekStart, i), v = dayView(store.entries.filter(e => e.date === date));
+  for(const date of dates){
+    const v = dayView(store.entries.filter(e => e.date === date));
     const b = v.filter(e => e.area === 'b');
     w.priv += sum(v.filter(e => e.area === 'p' && isTrip(e)));
     w.open += b.filter(e => !e.eff).length;
@@ -693,13 +877,19 @@ function renderList(){
   const list = $('list');
   list.replaceChildren();
   for(const d of w.days){
-    const head = el('h3', null, d.name, el('span', {class:'d', text:fmtShort(d.date)}), d.date === t ? el('span', {class:'now', text:'Heute'}) : null);
+    const real = !w.sample, has = real && entriesOn(d.date).length > 0;
+    const head = el('h3', null, d.name, el('span', {class:'d', text:fmtShort(d.date)}), d.date === t ? el('span', {class:'now', text:'Heute'}) : null,
+      has ? el('button', {type:'button', class:'linkbtn', onclick:() => openCopy(d.date)}, 'Tag kopieren') : null);
+    const G = real && filter === 'all' ? dayGaps(d.entries, d.date) : [];
+    const prev = real && !has ? store.entries.map(e => e.date).filter(x => x < d.date).sort().pop() : null;
     const body = d.entries.length
-      ? el('ul', {class:'entries'}, d.entries.map(entryNode))
-      : el('div', {class:'none', text:'Keine Einträge'});
+      ? el('ul', {class:'entries'}, d.entries.flatMap(e => [entryNode(e), ...G.filter(g => g.id === e.id).map(g => gapNode(g, e))]))
+      : el('div', {class:'none'}, 'Keine Einträge', prev ? el('button', {type:'button', class:'linkbtn', onclick:() => copyDay(prev, d.date)}, 'Von ' + dayName(prev) + ' ' + fmtShort(prev) + ' übernehmen') : null);
     list.append(el('div', {class:'day'}, head, body));
   }
-  $('out-scope').textContent = 'KW ' + w.week + ' · ' + w.filterLabel + ' · ' + (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.sample ? ' (Beispieldaten)' : '');
+  const hint = weekHints();
+  $('hints').hidden = !hint; $('hints').textContent = 'Bitte prüfen: ' + hint;
+  $('out-scope').textContent = 'KW ' + w.week + ' · ' + w.filterLabel + ' · ' + (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.sample ? ' (Beispieldaten)' : '') + (hint ? ' · Bitte prüfen: ' + hint : '');
   $('report-text').hidden = true;
 }
 function entryNode(e){
@@ -1150,7 +1340,7 @@ function readAuthReturn(){
   onToken({access_token:h.get('access_token'), expires_in:h.get('expires_in')});
   return true;
 }
-const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('sheet').hidden || !$('pv').hidden; };
+const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('sheet').hidden || !$('pv').hidden || !$('dlg').hidden; };
 async function autoLogin(){
   const last = lsGet(LAST_USER);
   if(!configured || !last || hasToken() || autoFailed || !navigator.onLine || document.visibilityState !== 'visible' || formBusy()) return false;
@@ -1449,7 +1639,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-6';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-7';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1533,6 +1723,11 @@ function start(){
   $('btn-backup').hidden = false; $('btn-backup').onclick = saveBackup;
   $('pdf-note').textContent = 'Das PDF enthält die oben gewählte Woche und den gewählten Filter.';
   $('btn-preview').onclick = openPreview;
+  $('btn-month').onclick = () => openMonth();
+  $('btn-xlsx').onclick = openXlsx;
+  $('dlg-close').onclick = closeDlg;
+  $('dlg').onclick = ev => { if(ev.target === $('dlg')) closeDlg(); };
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && !$('dlg').hidden) closeDlg(); });
   $('pv-close').onclick = closePreview;
   $('pv-mail').onclick = sharePdf;
   $('pv-save').hidden = false; $('pv-save').onclick = savePvBlob;
