@@ -155,7 +155,7 @@ button{cursor:pointer}
   </div>
 
   <div>
-    <div class="note" style="margin-bottom:6px">Vorlagen</div>
+    <h2 style="margin-bottom:10px">Vorlagen</h2>
     <div class="chips" id="tpl-chips" role="group" aria-label="Vorlagen für Tätigkeiten"></div>
     <div id="newtpl-row" hidden style="margin-top:8px">
       <div class="row">
@@ -191,7 +191,7 @@ button{cursor:pointer}
     </div>
     <div class="field">
       <label for="f-dur">Dauer (leer = automatisch)</label>
-      <input id="f-dur" type="text" inputmode="decimal" placeholder="automatisch" autocomplete="off">
+      <input id="f-dur" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" placeholder="automatisch" title="z. B. 1,5 oder 1:30 oder 90m" autocomplete="off">
     </div>
   </div>
 
@@ -333,7 +333,7 @@ button{cursor:pointer}
     </div>
     <div class="row">
       <div class="field"><label for="p-lastKw">Letzter Eintrag des Tages: Stichwort</label><input id="p-lastKw" type="text" maxlength="80" placeholder="z. B. Fahrt zur JVA"></div>
-      <div class="field" style="max-width:150px"><label for="p-lastDur">feste Dauer</label><input id="p-lastDur" type="text" inputmode="decimal" maxlength="8" placeholder="1:00"></div>
+      <div class="field" style="max-width:150px"><label for="p-lastDur">feste Dauer</label><input id="p-lastDur" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" placeholder="1:00"></div>
     </div>
     <p class="note" style="margin-top:-6px">Ist der letzte Eintrag eines Tages so beschriftet, setzt die App diese Dauer. Alle anderen Einträge laufen automatisch bis zum nächsten Eintrag.</p>
     <label class="chk"><input id="p-sign" type="checkbox"> Unterschriftszeile am Ende des PDFs</label>
@@ -446,14 +446,18 @@ const fmtLong = s => fmtShort(s) + parse(s).getFullYear();
 const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
 
 /* ---------- Dauer ---------- */
+/* Dauer in Minuten. Erlaubt: 1,5 · 1.5 · 1:30 · 1,5h · 90m · 90 Min. · 1h30 · 1 Std. 30 Min. */
 function parseDur(str){
-  str = String(str).trim();
-  if(!str) return null;
-  const m = str.match(/^(\d{1,2}):([0-5]\d)$/);
-  if(m){ const v = (+m[1])*60 + (+m[2]); return v > 0 && v <= 1440 ? v : NaN; }
-  if(!/^\d{1,2}([.,]\d{1,2})?$/.test(str)) return NaN;
-  const n = parseFloat(str.replace(',','.'));
-  return n > 0 && n <= 24 ? Math.round(n*60) : NaN;
+  const s = String(str).toLowerCase().replace(/\s+/g, '');
+  if(!s) return null;
+  const H = '(?:h|std\\.?|stunden?)', M = '(?:m|min\\.?|minuten?)', N = '(\\d{1,2}(?:[.,]\\d{1,2})?)';
+  const is = re => s.match(new RegExp('^' + re + '$'));
+  let m, v = NaN;
+  if(m = is('(\\d{1,2}):([0-5]\\d)' + H + '?')) v = +m[1] * 60 + +m[2];
+  else if(m = is(N + H + '?')) v = Math.round(parseFloat(m[1].replace(',', '.')) * 60);
+  else if(m = is('(\\d{1,4})' + M)) v = +m[1];
+  else if(m = is('(\\d{1,2})' + H + '([0-5]?\\d)' + M + '?')) v = +m[1] * 60 + +m[2];
+  return v > 0 && v <= 1440 ? v : NaN;
 }
 const fmtDur = min => min == null ? '' : Math.floor(min/60)+':'+pad(min%60)+' Std.';
 const durInput = min => min == null ? '' : Math.floor(min/60)+':'+pad(min%60);
@@ -1091,7 +1095,7 @@ function saveEntry(){
   const time = validTime(draft.time) ? draft.time : null;
   if(!validDate(draft.date)) return formError('Bitte ein Datum wählen.');
   if(!text){ renderSave(); return formError('Bitte einen Text eingeben.'); }
-  if(Number.isNaN(dur)) return formError('Dauer in Stunden angeben, z. B. 1,5 oder 1:30.');
+  if(Number.isNaN(dur)) return formError('Dauer nicht erkannt. Beispiele für eineinhalb Stunden: 1,5 oder 1:30 oder 90m. Höchstens 24 Stunden.');
   formError('');
   if(showingSamples()) store.samplesDismissed = true;
   const now = Date.now();
@@ -1474,7 +1478,7 @@ function saveProfile(){
   const p = {};
   for(const k of FORM_KEYS) p[k] = $('p-' + k).value;
   p.sign = $('p-sign').checked;
-  if(Number.isNaN(parseDur(p.lastDur))){ toast('Feste Dauer bitte als 1:00 oder 1,5 angeben.'); $('p-lastDur').focus(); return; }
+  if(Number.isNaN(parseDur(p.lastDur))){ toast('Feste Dauer bitte als 1:00, 1,5 oder 90m angeben.'); $('p-lastDur').focus(); return; }
   /* Nur echte Änderungen speichern, sonst überschreibt ein leeres Formular die Angaben in Drive */
   if(profForm() !== profOpen){
     const mine = store.profile || {};
@@ -1918,7 +1922,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-15';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-16';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
