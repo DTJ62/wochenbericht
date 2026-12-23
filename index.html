@@ -119,6 +119,8 @@ button{cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--on-area);font-weight:600}
 .chip.ghost{border-style:dashed;color:var(--muted)}
 .chip.del{border-color:var(--danger);color:var(--danger)}
+#chips .chip,#tpl-chips .chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip.lift{position:relative;z-index:5;background:var(--surface);color:var(--ink);border-color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:grabbing}
 .linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
 .field label{font-size:13px;color:var(--muted);font-weight:500}
@@ -149,6 +151,7 @@ button{cursor:pointer}
       <button class="btn" id="btn-newcat-ok" type="button">Hinzufügen</button>
     </div>
     <button class="linkbtn" id="btn-cat-edit" type="button">Kategorien bearbeiten</button>
+    <span class="note" id="cat-hint" hidden>· Lange drücken und ziehen zum Sortieren</span>
   </div>
 
   <div>
@@ -162,6 +165,7 @@ button{cursor:pointer}
       <p class="note" id="newtpl-note" style="margin-top:6px"></p>
     </div>
     <button class="linkbtn" id="btn-tpl-edit" type="button">Vorlagen bearbeiten</button>
+    <span class="note" id="tpl-hint" hidden>· Lange drücken und ziehen zum Sortieren</span>
   </div>
 
   <div class="field">
@@ -489,6 +493,8 @@ function templates(){
   }).filter(Boolean).slice(0, 40);
 }
 function renderTpl(){
+  if(drag) return;
+  $('tpl-hint').hidden = !tplEdit;
   const list = templates();
   const box = $('tpl-chips');
   box.replaceChildren(...list.map((t, i) => tplEdit
@@ -660,6 +666,81 @@ let filter = 'all';
 let draft = {date:today(), time:'', area:'b', cat:null, text:'', dur:'', editId:null};
 let catEdit = false, tplEdit = false;
 
+/* ---------- Sortieren: lange drücken, ziehen, loslassen ---------- */
+let drag = null;
+/* items() liefert die Namen in Anzeigereihenfolge, save(namen) speichert die neue Reihenfolge */
+function sortable(box, items, save){
+  let press = null, dropped = 0;
+  const chips = () => [...box.children].filter(c => !c.classList.contains('ghost'));
+  const lift = () => {
+    clearTimeout(press.timer);
+    const i = chips().indexOf(press.chip);
+    if(i < 0){ press = null; return; }
+    const r = press.chip.getBoundingClientRect(), names = items();
+    chips().forEach((c, k) => { c._name = names[k]; });
+    drag = {chip:press.chip, names, dx:press.x - r.left, dy:press.y - r.top, last:null};
+    drag.chip.classList.add('lift');
+    try{ navigator.vibrate && navigator.vibrate(15); }catch(e){}
+  };
+  const place = () => {
+    const c = drag.chip;
+    c.style.transform = 'none';
+    const r = c.getBoundingClientRect();
+    c.style.transform = 'translate(' + (press.x - drag.dx - r.left) + 'px,' + (press.y - drag.dy - r.top) + 'px)';
+  };
+  const moveTo = target => {
+    const list = chips(), from = list.indexOf(drag.chip), to = target.classList.contains('ghost') ? list.length - 1 : list.indexOf(target);
+    if(from === to) return;
+    const others = list.filter(c => c !== drag.chip), old = new Map(others.map(c => [c, [c.offsetLeft, c.offsetTop]]));
+    /* Der gehaltene Knopf bleibt im Dokument an seinem Platz, die anderen wandern um ihn herum */
+    if(to > from) for(let k = from + 1; k <= to; k++) box.insertBefore(list[k], drag.chip);
+    else { const ref = drag.chip.nextSibling; for(let k = to; k < from; k++) box.insertBefore(list[k], ref); }
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches) for(const c of others){
+      const [x, y] = old.get(c), mx = x - c.offsetLeft, my = y - c.offsetTop;
+      if((mx || my) && c.animate) c.animate([{transform:'translate(' + mx + 'px,' + my + 'px)'}, {transform:'none'}], {duration:160, easing:'ease-out'});
+    }
+  };
+  const move = ev => {
+    if(!press || ev.pointerId !== press.id) return;
+    const far = Math.hypot(ev.clientX - press.sx, ev.clientY - press.sy);
+    press.x = ev.clientX; press.y = ev.clientY;
+    if(!drag){
+      if(ev.pointerType === 'mouse' ? far > 6 : far > 10){ if(ev.pointerType === 'mouse') lift(); else return end(ev); }
+      if(!drag) return;
+    }
+    const b = box.getBoundingClientRect(), x = press.x - b.left + box.offsetLeft, y = press.y - b.top + box.offsetTop;
+    const over = [...box.children].find(c => c !== drag.chip && x >= c.offsetLeft && x <= c.offsetLeft + c.offsetWidth && y >= c.offsetTop && y <= c.offsetTop + c.offsetHeight) || null;
+    if(over && over !== drag.last) moveTo(over);
+    drag.last = over;
+    place();
+  };
+  const end = ev => {
+    if(!press || (ev && ev.pointerId !== press.id)) return;
+    clearTimeout(press.timer); press = null;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    if(!drag) return;
+    const d = drag, order = chips().map(c => c._name);
+    d.chip.classList.remove('lift'); d.chip.style.transform = '';
+    drag = null; dropped = Date.now();
+    if(ev && ev.type === 'pointerup' && order.join('\n') !== d.names.join('\n')){
+      /* Was während des Ziehens von einem anderen Gerät dazukam, bleibt am Ende stehen */
+      const now = items();
+      save([...order.filter(n => now.includes(n)), ...now.filter(n => !order.includes(n))]);
+    }
+    renderTpl(); renderChips();
+  };
+  box.addEventListener('pointerdown', ev => {
+    const chip = ev.target.closest('.chip');
+    if(press || drag || !ev.isPrimary || ev.button || !chip || chip.classList.contains('ghost')) return;
+    press = {chip, id:ev.pointerId, sx:ev.clientX, sy:ev.clientY, x:ev.clientX, y:ev.clientY, timer:0};
+    press.timer = setTimeout(() => { if(press && !drag) lift(); }, 400);
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+  box.addEventListener('touchmove', ev => { if(drag && ev.cancelable) ev.preventDefault(); }, {passive:false});
+  box.addEventListener('contextmenu', ev => { if(press || drag || Date.now() - dropped < 400) ev.preventDefault(); });
+  box.addEventListener('click', ev => { if(Date.now() - dropped < 400){ ev.stopPropagation(); ev.preventDefault(); } }, true);
+}
+
 /* Fahrt: von Hand gesetzt, sonst an Kategorie „Transit“ oder Text „Fahrt …“ erkannt */
 const autoTrip = e => /^(transit|fahrt)/i.test(e.cat || '') || /^\s*fahrt/i.test(e.text || '');
 const isTrip = e => typeof e.trip === 'boolean' ? e.trip : autoTrip(e);
@@ -714,6 +795,8 @@ function renderWeek(){
   $('btn-today').disabled = weekStart === mondayOf(today());
 }
 function renderChips(){
+  if(drag) return;
+  $('cat-hint').hidden = !catEdit;
   renderTrip(); renderTplNote();
   const form = $('form');
   form.dataset.area = draft.area;
@@ -1450,7 +1533,7 @@ function readAuthReturn(){
   onToken({access_token:h.get('access_token'), expires_in:h.get('expires_in')});
   return true;
 }
-const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('newcat-row').hidden || !$('newtpl-row').hidden || !$('sheet').hidden || !$('pv').hidden || !$('dlg').hidden; };
+const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('newcat-row').hidden || !$('newtpl-row').hidden || !!drag || !$('sheet').hidden || !$('pv').hidden || !$('dlg').hidden; };
 async function autoLogin(){
   const last = lsGet(LAST_USER) && wantedAcct();
   if(!configured || !last || Date.now() - authOpen < 120000 || hasToken() || autoFailed || !navigator.onLine || document.visibilityState !== 'visible' || formBusy()) return false;
@@ -1835,7 +1918,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-14';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-15';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1967,6 +2050,8 @@ function start(){
   $('btn-newcat-ok').onclick = addCat;
   $('btn-tpl-edit').onclick = () => { tplEdit = !tplEdit; $('newtpl-row').hidden = true; renderTpl(); };
   $('btn-newtpl-ok').onclick = addTpl;
+  sortable($('chips'), () => [...store.cats[draft.area]], names => { store.cats[draft.area] = names; store.catsUpdated = Date.now(); persist(); });
+  sortable($('tpl-chips'), () => templates().map(t => t.text), names => { const l = templates(); setTemplates(names.map(n => l.find(t => t.text === n))); });
   $('f-newtpl').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addTpl(); } };
   $('f-newcat').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addCat(); } };
   $('btn-save').onclick = saveEntry;
