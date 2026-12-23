@@ -57,7 +57,7 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <h1 class="brand">Wochenbericht</h1>
-  <button class="gear" id="btn-gear" type="button" aria-label="Persönliche Angaben" title="Persönliche Angaben">
+  <button class="gear" id="btn-gear" type="button" aria-label="Einstellungen" title="Einstellungen">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
   </button>
   <button class="sync" id="sync-chip" type="button" data-s="busy" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="sync-text">Verbinde mit Drive …</span></button>
@@ -122,7 +122,7 @@ button{cursor:pointer}
 .linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
 .field label{font-size:13px;color:var(--muted);font-weight:500}
-.field input,.field textarea,#f-newcat{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;min-height:44px;width:100%}
+.field input,.field textarea,#f-newcat,#f-newtpl{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;min-height:44px;width:100%}
 .textwrap{position:relative}
 .textwrap textarea{min-height:92px;resize:vertical;padding-right:56px;display:block}
 .mic{position:absolute;right:8px;bottom:8px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
@@ -154,6 +154,14 @@ button{cursor:pointer}
   <div>
     <div class="note" style="margin-bottom:6px">Vorlagen</div>
     <div class="chips" id="tpl-chips" role="group" aria-label="Vorlagen für Tätigkeiten"></div>
+    <div id="newtpl-row" hidden style="margin-top:8px">
+      <div class="row">
+        <input id="f-newtpl" type="text" maxlength="120" placeholder="Text der Vorlage" aria-label="Neue Vorlage" style="flex:1;min-width:150px">
+        <button class="btn" id="btn-newtpl-ok" type="button">Hinzufügen</button>
+      </div>
+      <p class="note" id="newtpl-note" style="margin-top:6px"></p>
+    </div>
+    <button class="linkbtn" id="btn-tpl-edit" type="button">Vorlagen bearbeiten</button>
   </div>
 
   <div class="field">
@@ -194,7 +202,8 @@ button{cursor:pointer}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .count{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
 .sample{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;color:var(--muted)}
-#list{display:flex;flex-direction:column;gap:14px}
+#list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border:1px solid var(--line);border-radius:14px;padding:12px;scrollbar-width:thin}
+#list>.day{flex:none}
 .day h3{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font:700 15px/1.2 var(--display)}
 .day h3 .d{color:var(--muted);font:400 14px var(--body);font-variant-numeric:tabular-nums}
 .day h3 .now{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 7px}
@@ -230,7 +239,7 @@ button{cursor:pointer}
     <button class="linkbtn" id="btn-sample-off" type="button">Beispiele entfernen</button>
   </div>
   <p class="note warn" id="hints" hidden></p>
-  <div id="list"></div>
+  <div id="list" tabindex="0" role="region" aria-label="Einträge der Woche, scrollbar"></div>
 </section>
 
 <style>
@@ -299,7 +308,11 @@ button{cursor:pointer}
 </style>
 <div class="sheet-bg" id="sheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-    <h2 id="sheet-title">Persönliche Angaben</h2>
+    <h2 id="sheet-title">Einstellungen</h2>
+    <div class="field"><label for="p-acct">Google-Konto für die Sicherung in Drive</label><input id="p-acct" type="email" inputmode="email" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="name@gmail.com"></div>
+    <p class="note" style="margin-top:-6px">Nach dem Speichern öffnet sich die Anmeldung für genau dieses Konto. Das Passwort gibst Du nur bei Google ein. Jedes Konto hat eigene Einträge und Angaben und muss für die App freigeschaltet sein.</p>
+    <hr class="sep">
+    <h2 style="font-size:17px">Persönliche Angaben</h2>
     <p class="note">Erscheinen im Kopf des PDF-Berichts und werden mit Deinen Einträgen in Drive gesichert. Leere Felder bleiben im PDF weg.</p>
     <div class="field"><label for="p-name">Name mit Titel</label><input id="p-name" type="text" maxlength="120" autocomplete="name" placeholder="z. B. Dr. Max Muster"></div>
     <div class="field"><label for="p-role">Funktion</label><input id="p-role" type="text" maxlength="120" autocomplete="organization-title" placeholder="z. B. Geschäftsführer"></div>
@@ -319,7 +332,6 @@ button{cursor:pointer}
       <div class="field" style="max-width:150px"><label for="p-lastDur">feste Dauer</label><input id="p-lastDur" type="text" inputmode="decimal" maxlength="8" placeholder="1:00"></div>
     </div>
     <p class="note" style="margin-top:-6px">Ist der letzte Eintrag eines Tages so beschriftet, setzt die App diese Dauer. Alle anderen Einträge laufen automatisch bis zum nächsten Eintrag.</p>
-    <div class="field"><label for="p-tpl">Vorlagen (eine pro Zeile: Text | Beruflich oder Privat | Kategorie)</label><textarea id="p-tpl" maxlength="3000" style="min-height:150px"></textarea></div>
     <label class="chk"><input id="p-sign" type="checkbox"> Unterschriftszeile am Ende des PDFs</label>
     <div class="actions">
       <button class="btn primary" id="btn-prof-save" type="button">Speichern</button>
@@ -478,8 +490,42 @@ function templates(){
 }
 function renderTpl(){
   const list = templates();
-  $('tpl-chips').replaceChildren(...list.map(t => el('button', {type:'button', class:'chip tpl', onclick:() => applyTpl(t)}, t.text)));
-  $('tpl-chips').parentElement.hidden = !list.length;
+  const box = $('tpl-chips');
+  box.replaceChildren(...list.map((t, i) => tplEdit
+    ? el('button', {type:'button', class:'chip tpl del', 'aria-label':'Vorlage ' + t.text + ' entfernen', onclick:() => removeTpl(i)}, t.text + ' ×')
+    : el('button', {type:'button', class:'chip tpl', onclick:() => applyTpl(t)}, t.text)));
+  if(!tplEdit) box.append(el('button', {type:'button', class:'chip ghost', id:'btn-newtpl', onclick:() => { $('newtpl-row').hidden = false; renderTplNote(); $('f-newtpl').focus(); }}, '+ Neu'));
+  $('btn-tpl-edit').textContent = tplEdit ? 'Fertig' : 'Vorlagen bearbeiten';
+  $('btn-tpl-edit').hidden = !tplEdit && !list.length;
+}
+/* Neue Vorlage übernimmt Bereich und Kategorie, die im Formular gewählt sind */
+function renderTplNote(){
+  $('newtpl-note').textContent = 'Wird gespeichert unter: ' + AREA[draft.area] + (draft.cat ? ' · ' + draft.cat : '') + '. Oben Bereich oder Kategorie antippen, um das zu ändern.';
+}
+function setTemplates(list){
+  const clean = x => String(x || '').replace(/[|\n\r]+/g, '/').trim();
+  const tpl = list.map(t => clean(t.text) + ' | ' + (t.area ? AREA[t.area] : '') + (t.cat ? ' | ' + clean(t.cat) : '')).join('\n');
+  if(list.length > 40 || tpl.length > 3000){ toast('Mehr Vorlagen passen nicht. Bitte zuerst eine entfernen.'); return false; }
+  store.profile = {...store.profile, tpl, tplAt:Date.now()};
+  persist(); renderTpl();
+  return true;
+}
+function addTpl(){
+  const text = $('f-newtpl').value.replace(/\|/g, '/').trim(), list = templates();
+  if(!text) return;
+  if(list.some(t => t.text.toLowerCase() === text.toLowerCase())){ toast('Diese Vorlage gibt es schon.'); return; }
+  if(!setTemplates([...list, {text, area:draft.area, cat:draft.cat}])) return;
+  $('f-newtpl').value = ''; $('newtpl-row').hidden = true;
+  toast('Vorlage gespeichert.');
+}
+function removeTpl(i){
+  const list = templates(), [gone] = list.splice(i, 1);
+  if(!gone || !setTemplates(list)) return;
+  toast('Vorlage entfernt.', 'Rückgängig', () => {
+    const l = templates();
+    if(!l.some(t => t.text === gone.text)) l.splice(Math.min(i, l.length), 0, gone);
+    setTemplates(l);
+  });
 }
 function applyTpl(t){
   readFields();
@@ -541,11 +587,13 @@ function cleanDeleted(d){
   return out;
 }
 const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt','cc','bcc','lastKw','lastDur','tpl'];
+const FORM_KEYS = PROF_KEYS.filter(k => k !== 'tpl');
 function cleanProfile(p){
   const out = {};
   if(p && typeof p === 'object'){
     for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, k === 'tpl' ? 3000 : ['addr','rcpt','cc','bcc'].includes(k) ? 300 : 160);
     out.sign = !!p.sign;
+    if(Number(p.tplAt) > 0) out.tplAt = Number(p.tplAt);
   }
   return out;
 }
@@ -610,7 +658,7 @@ const allEntries = () => showingSamples() ? samples() : store.entries;
 let weekStart = mondayOf(today());
 let filter = 'all';
 let draft = {date:today(), time:'', area:'b', cat:null, text:'', dur:'', editId:null};
-let catEdit = false;
+let catEdit = false, tplEdit = false;
 
 /* Fahrt: von Hand gesetzt, sonst an Kategorie „Transit“ oder Text „Fahrt …“ erkannt */
 const autoTrip = e => /^(transit|fahrt)/i.test(e.cat || '') || /^\s*fahrt/i.test(e.text || '');
@@ -666,7 +714,7 @@ function renderWeek(){
   $('btn-today').disabled = weekStart === mondayOf(today());
 }
 function renderChips(){
-  renderTrip();
+  renderTrip(); renderTplNote();
   const form = $('form');
   form.dataset.area = draft.area;
   for(const b of $('seg-area').children) b.setAttribute('aria-pressed', String(b.dataset.area === draft.area));
@@ -759,7 +807,7 @@ function copyDay(from, to){
   if(!src.length) return;
   src.forEach((e, i) => { const id = uid() + i; ids.push(id); store.entries.push({id, date:to, time:e.time, area:e.area, cat:e.cat, text:e.text, dur:e.dur, trip:e.trip, created:now + i, updated:now}); });
   store.samplesDismissed = true;
-  persist(); weekStart = mondayOf(to); renderAll();
+  persist(); weekStart = mondayOf(to); listGoal = to; renderAll();
   toast((ids.length === 1 ? '1 Eintrag' : ids.length + ' Einträge') + ' nach ' + dayName(to) + ' ' + fmtShort(to) + ' kopiert.', 'Rückgängig', () => {
     store.entries = store.entries.filter(e => !ids.includes(e.id));
     for(const id of ids) store.deleted[id] = Date.now();
@@ -885,7 +933,22 @@ function renderWork(){
     row('Arbeitszeit', w.work, true), row('Fahrzeit beruflich', w.trip, true), row('Fahrzeit privat', w.priv, false)),
     el('div', {class:'note', text:(w.open ? (w.open === 1 ? '1 beruflicher Eintrag' : w.open + ' berufliche Einträge') + ' ohne Dauer, nicht mitgezählt. ' : '') + 'Nur für Dich, nicht im Bericht.'}));
 }
+/* Fensterhöhe so wählen, dass Filter, Summen und Tage zusammen auf den Bildschirm passen */
+function fitList(){
+  const l = $('list'), top = l.getBoundingClientRect().top - l.parentElement.getBoundingClientRect().top;
+  l.style.maxHeight = Math.max(260, Math.floor(document.documentElement.clientHeight - top - 24)) + 'px';
+}
+let listView = '', listGoal = null;
+function placeList(keep){
+  fitList();
+  const l = $('list'), view = weekStart + filter;
+  const goal = listGoal || (view !== listView && weekStart === mondayOf(today()) ? today() : null);
+  const day = goal && l.querySelector('[data-date="' + goal + '"]');
+  l.scrollTop = day ? day.offsetTop - 12 : view === listView ? keep : 0;
+  listView = view; listGoal = null;
+}
 function renderList(){
+  const keep = $('list').scrollTop;
   renderWork();
   const w = weekData();
   for(const b of $('seg-filter').children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
@@ -903,12 +966,13 @@ function renderList(){
     const body = d.entries.length
       ? el('ul', {class:'entries'}, d.entries.flatMap(e => [entryNode(e), ...G.filter(g => g.id === e.id).map(g => gapNode(g, e))]))
       : el('div', {class:'none'}, 'Keine Einträge', prev ? el('button', {type:'button', class:'linkbtn', onclick:() => copyDay(prev, d.date)}, 'Von ' + dayName(prev) + ' ' + fmtShort(prev) + ' übernehmen') : null);
-    list.append(el('div', {class:'day'}, head, body));
+    list.append(el('div', {class:'day', 'data-date':d.date}, head, body));
   }
   const hint = weekHints();
   $('hints').hidden = !hint; $('hints').textContent = 'Bitte prüfen: ' + hint;
   $('out-scope').textContent = 'KW ' + w.week + ' · ' + w.filterLabel + ' · ' + (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.sample ? ' (Beispieldaten)' : '') + (hint ? ' · Bitte prüfen: ' + hint : '');
   $('report-text').hidden = true;
+  placeList(keep);
 }
 function entryNode(e){
   const meta = el('div', {class:'meta'},
@@ -954,6 +1018,7 @@ function saveEntry(){
   dropRedundantDurs();
   persist();
   weekStart = mondayOf(draft.date);
+  listGoal = draft.date;
   const wasEdit = !!draft.editId;
   draft = {date:draft.date, time:'', area:draft.area, cat:null, text:'', dur:'', editId:null};
   fillFields(); renderAll();
@@ -963,8 +1028,8 @@ function startEdit(id){
   const e = store.entries.find(x => x.id === id);
   if(!e) return;
   draft = {date:e.date, time:e.time || '', area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), trip:e.trip, editId:id};
-  catEdit = false; formError('');
-  fillFields(); renderChips();
+  catEdit = false; tplEdit = false; formError('');
+  fillFields(); renderTpl(); renderChips();
   $('form').scrollIntoView({block:'start', behavior:'smooth'});
   $('f-text').focus({preventScroll:true});
 }
@@ -1296,8 +1361,9 @@ async function restoreBackup(file){
       for(const a of ['b','p']) store.cats[a] = [...new Set([...store.cats[a], ...c[a]])];
       store.catsUpdated = now;
     }
-    if(o.profile && !Object.values(store.profile || {}).some(v => v && v !== true)){
-      store.profile = cleanProfile(o.profile); store.profileUpdated = now;
+    if(o.profile && !FORM_KEYS.some(k => k !== 'lastKw' && k !== 'lastDur' && (store.profile || {})[k])){
+      const mine = store.profile || {};
+      store.profile = {...cleanProfile(o.profile), ...(mine.tplAt ? {tpl:mine.tpl, tplAt:mine.tplAt} : {})}; store.profileUpdated = now;
     }
     store.samplesDismissed = true;
     dropRedundantDurs();
@@ -1307,25 +1373,38 @@ async function restoreBackup(file){
 }
 
 /* ---------- Persönliche Angaben ---------- */
+const profForm = () => JSON.stringify([...FORM_KEYS.map(k => $('p-' + k).value), $('p-sign').checked]);
+let profOpen = '';
 function openProfile(){
   const P = store.profile || {};
-  for(const k of PROF_KEYS) $('p-' + k).value = (k in P ? P[k] : PROF_DEFAULTS[k]) || '';
+  $('p-acct').value = user ? user.email : wantedAcct() || '';
+  for(const k of FORM_KEYS) $('p-' + k).value = (k in P ? P[k] : PROF_DEFAULTS[k]) || '';
   $('p-sign').checked = !!P.sign;
+  profOpen = profForm();
   $('sheet').hidden = false;
-  $('p-name').focus();
+  $($('p-acct').value ? 'p-name' : 'p-acct').focus();
 }
 function closeProfile(){ $('sheet').hidden = true; $('btn-gear').focus(); }
 function saveProfile(){
+  const acct = $('p-acct').value.trim().toLowerCase();
+  if(acct && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(acct)){ toast('Bitte das Google-Konto als vollständige E-Mail-Adresse eintragen.'); $('p-acct').focus(); return; }
   const p = {};
-  for(const k of PROF_KEYS) p[k] = $('p-' + k).value;
+  for(const k of FORM_KEYS) p[k] = $('p-' + k).value;
   p.sign = $('p-sign').checked;
   if(Number.isNaN(parseDur(p.lastDur))){ toast('Feste Dauer bitte als 1:00 oder 1,5 angeben.'); $('p-lastDur').focus(); return; }
-  store.profile = cleanProfile(p);
-  store.profileUpdated = Date.now();
-  persist();
+  /* Nur echte Änderungen speichern, sonst überschreibt ein leeres Formular die Angaben in Drive */
+  if(profForm() !== profOpen){
+    const mine = store.profile || {};
+    store.profile = {...cleanProfile(p), ...('tpl' in mine ? {tpl:mine.tpl} : {}), ...(mine.tplAt ? {tplAt:mine.tplAt} : {})};
+    store.profileUpdated = Date.now();
+    persist();
+  }
   closeProfile();
+  const now = user ? user.email : lsGet(LAST_USER) || '';
+  lsSet(KONTO, acct || null);
   renderAll();
-  toast('Angaben gespeichert.');
+  toast('Einstellungen gespeichert.');
+  if(acct && acct !== now) signIn(false); else renderLogin();
 }
 
 /* ---------- Google-Anmeldung ---------- */
@@ -1334,6 +1413,10 @@ const CLIENT_ID = String(CFG.googleClientId || '').trim();
 const configured = /\.apps\.googleusercontent\.com$/.test(CLIENT_ID) && !/^HIER-/.test(CLIENT_ID);
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const LAST_USER = 'wochenbericht.lastUser';
+/* In den Einstellungen hinterlegtes Google-Konto (gilt für dieses Gerät) */
+const KONTO = 'wochenbericht.konto';
+const wantedAcct = () => lsGet(KONTO) || lsGet(LAST_USER);
+let authOpen = 0;
 let tokenClient = null, token = null, tokenExp = 0, user = null, pendingSync = false;
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
 const lsSet = (k, v) => { try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
@@ -1367,15 +1450,15 @@ function readAuthReturn(){
   onToken({access_token:h.get('access_token'), expires_in:h.get('expires_in')});
   return true;
 }
-const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('sheet').hidden || !$('pv').hidden || !$('dlg').hidden; };
+const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.time || draft.cat || draft.editId || recOn) || !$('newcat-row').hidden || !$('newtpl-row').hidden || !$('sheet').hidden || !$('pv').hidden || !$('dlg').hidden; };
 async function autoLogin(){
-  const last = lsGet(LAST_USER);
-  if(!configured || !last || hasToken() || autoFailed || !navigator.onLine || document.visibilityState !== 'visible' || formBusy()) return false;
+  const last = lsGet(LAST_USER) && wantedAcct();
+  if(!configured || !last || Date.now() - authOpen < 120000 || hasToken() || autoFailed || !navigator.onLine || document.visibilityState !== 'visible' || formBusy()) return false;
   if(!$('toast').hidden && !$('toast-act').hidden){ setTimeout(autoLogin, 2000); return false; }
   const a = JSON.parse(ssGet(AUTO) || '{}');
   if(a.at && Date.now() - a.at < 60000) return false;
   try{ const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return false; }catch(e){ return false; }
-  if(hasToken() || formBusy()) return false;
+  if(hasToken() || formBusy() || Date.now() - authOpen < 120000) return false;
   const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   if(!ssSet(AUTO, JSON.stringify({state, at:Date.now()}))) return false;
   cache();
@@ -1396,8 +1479,9 @@ function initAuth(tries = 0){
     client_id: CLIENT_ID, scope: SCOPE,
     callback: onToken,
     error_callback: err => {
-      pendingSync = false;
-      if(hasToken()){ renderLogin(); sync(); return; }
+      pendingSync = false; authOpen = 0;
+      if(hasToken()){
+        if(user) lsSet(KONTO, user.email); renderLogin(); sync(); return; }
       setSync('err', err && err.type === 'popup_closed' ? 'Anmeldung abgebrochen' : 'Anmeldung nicht möglich');
       renderLogin();
     }
@@ -1426,11 +1510,13 @@ function signIn(force){
     loadGis();
     return;
   }
-  const last = lsGet(LAST_USER);
+  const last = wantedAcct();
+  authOpen = Date.now();
   setSync('busy', 'Anmeldung …');
   tokenClient.requestAccessToken({prompt: force || !last ? 'select_account' : '', login_hint: force ? undefined : last || undefined});
 }
 async function onToken(resp){
+  authOpen = 0;
   if(!resp || resp.error || !resp.access_token){ setSync('err', 'Anmeldung nicht möglich'); renderLogin(); return; }
   token = resp.access_token;
   tokenExp = Date.now() + (Number(resp.expires_in || 3600) - 120) * 1000;
@@ -1448,11 +1534,11 @@ function switchUser(email, name){
   const prevKey = KEY;
   const newKey = 'wochenbericht.v2.' + (email || 'unbekannt');
   user = {email, name: name || email};
-  lsSet(LAST_USER, email);
+  lsSet(LAST_USER, email); lsSet(KONTO, email);
   if(newKey === prevKey) return;
-  const hadLocal = prevKey === 'wochenbericht.v2.local' && store.entries.length > 0;
+  const hadLocal = prevKey === 'wochenbericht.v2.local' && (store.entries.length > 0 || store.profileUpdated > 0 || store.catsUpdated > 0 || store.profile.tplAt > 0);
   const carry = hadLocal ? {entries: store.entries, deleted: store.deleted, cats: store.cats, catsUpdated: store.catsUpdated,
-    profile: store.profile, profileUpdated: store.profileUpdated} : null;
+    profile: {...store.profile, tplAt:0}, profileUpdated: store.profileUpdated || store.profile.tplAt ? 1 : 0} : null;
   KEY = newKey;
   resetStore();
   load(); dropRedundantDurs();
@@ -1483,7 +1569,7 @@ function signOut(){
 }
 function renderLogin(){
   const card = $('login-card');
-  const last = lsGet(LAST_USER);
+  const last = wantedAcct(), was = lsGet(LAST_USER);
   if(!configured){
     card.hidden = false;
     $('login-title').textContent = 'Einrichtung fehlt';
@@ -1500,9 +1586,9 @@ function renderLogin(){
       ? 'Ein Tipp genügt, dann gleicht die App Deine Einträge mit Google Drive ab. Neue Einträge werden bis dahin auf diesem Gerät vorgehalten.'
       : 'Melde Dich mit Deinem Google-Konto an. Deine Einträge werden dann bei jeder Änderung in Deinem Google Drive gesichert, im Ordner „Wochenbericht (App)“. Die App sieht nur die Dateien, die sie selbst anlegt.';
   }
-  $('acct-line').textContent = user ? 'Angemeldet als ' + user.email + '.' : (last ? 'Zuletzt angemeldet als ' + last + '.' : 'Nicht angemeldet.');
-  $('btn-logout').hidden = !(user || last);
-  $('btn-switch').hidden = !configured || !(user || last);
+  $('acct-line').textContent = user ? 'Angemeldet als ' + user.email + '.' : (was ? 'Zuletzt angemeldet als ' + was + '.' : 'Nicht angemeldet.');
+  $('btn-logout').hidden = !(user || was);
+  $('btn-switch').hidden = !configured || !(user || was);
   renderCarry();
 }
 
@@ -1620,7 +1706,15 @@ function merge(remote){
   const rc = Number(remote.catsUpdated) || 0;
   if(remote.cats && rc > store.catsUpdated){ store.cats = cleanCats(remote.cats); store.catsUpdated = rc; changed = true; }
   const rp = Number(remote.profileUpdated) || 0;
-  if(remote.profile && rp > store.profileUpdated){ store.profile = cleanProfile(remote.profile); store.profileUpdated = rp; changed = true; }
+  if(remote.profile){
+    const mine = store.profile || {}, theirs = cleanProfile(remote.profile), a = mine.tplAt || 0, b = theirs.tplAt || 0;
+    const newer = rp > store.profileUpdated;
+    let next = newer ? theirs : mine;
+    if(b > a && next !== theirs) next = {...next, tpl:theirs.tpl, tplAt:b};
+    if(a > b && next !== mine) next = {...next, tpl:mine.tpl, tplAt:a};
+    if(newer) store.profileUpdated = rp;
+    if(next !== mine){ store.profile = next; changed = true; }
+  }
   return changed;
 }
 function dataJson(){
@@ -1635,6 +1729,7 @@ function missingRemotely(remote){
   if(Object.keys(store.deleted).some(k => !(k in rDel))) return true;
   if(store.catsUpdated > (Number(remote.catsUpdated) || 0)) return true;
   if(store.profileUpdated > (Number(remote.profileUpdated) || 0)) return true;
+  if((store.profile.tplAt || 0) > (Number(remote.profile && remote.profile.tplAt) || 0)) return true;
   return false;
 }
 async function doSync(){
@@ -1740,7 +1835,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-13';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-14';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -1870,6 +1965,9 @@ function start(){
   $('seg-filter').onclick = ev => { const f = ev.target.dataset.filter; if(!f) return; filter = f; renderList(); };
   $('btn-cat-edit').onclick = () => { catEdit = !catEdit; $('newcat-row').hidden = true; renderChips(); };
   $('btn-newcat-ok').onclick = addCat;
+  $('btn-tpl-edit').onclick = () => { tplEdit = !tplEdit; $('newtpl-row').hidden = true; renderTpl(); };
+  $('btn-newtpl-ok').onclick = addTpl;
+  $('f-newtpl').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addTpl(); } };
   $('f-newcat').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addCat(); } };
   $('btn-save').onclick = saveEntry;
   $('btn-cancel').onclick = cancelEdit;
@@ -1912,6 +2010,8 @@ function start(){
   document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') return; if(hasToken()) scheduleSync(200); else autoLogin(); });
   addEventListener('online', () => { if(hasToken() && store.dirty) scheduleSync(200); });
 
+  addEventListener('resize', fitList);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitList);
   setupDictation();
   const back = configured && readAuthReturn();
   if(!back && configured && restoreToken()){ renderLogin(); sync(); }
