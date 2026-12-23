@@ -118,7 +118,13 @@ button{cursor:pointer}
 .chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;min-height:38px;font-size:15px}
 .chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--on-area);font-weight:600}
 .chip.ghost{border-style:dashed;color:var(--muted)}
-.chip.del{border-color:var(--danger);color:var(--danger)}
+.chip.del{display:inline-flex;align-items:stretch;padding:0}
+.chip.del button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip.del .lbl{padding:7px 4px 7px 13px;border-radius:999px 0 0 999px;text-align:left}
+.chip.del .x{width:38px;padding:0;display:grid;place-items:center;border-radius:999px}
+.chip.del .x span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger);font-size:18px;font-weight:600;line-height:1}
+.chip.del .x:hover span{background:var(--danger);color:var(--surface)}
+.chip.del.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 #chips .chip,#tpl-chips .chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .chip.lift{position:relative;z-index:5;background:var(--surface);color:var(--ink);border-color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:grabbing}
 .linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
@@ -149,9 +155,10 @@ button{cursor:pointer}
     <div class="row" id="newcat-row" hidden style="margin-top:8px">
       <input id="f-newcat" type="text" maxlength="30" placeholder="Name der Kategorie" aria-label="Neue Kategorie" style="flex:1;min-width:150px">
       <button class="btn" id="btn-newcat-ok" type="button">Hinzufügen</button>
+      <button class="btn" id="btn-newcat-no" type="button" hidden>Abbrechen</button>
     </div>
     <button class="linkbtn" id="btn-cat-edit" type="button">Kategorien bearbeiten</button>
-    <span class="note" id="cat-hint" hidden>· Lange drücken und ziehen zum Sortieren</span>
+    <span class="note" id="cat-hint" hidden>· Text antippen zum Ändern, × zum Löschen, lange drücken und ziehen zum Sortieren</span>
   </div>
 
   <div>
@@ -161,11 +168,12 @@ button{cursor:pointer}
       <div class="row">
         <input id="f-newtpl" type="text" maxlength="120" placeholder="Text der Vorlage" aria-label="Neue Vorlage" style="flex:1;min-width:150px">
         <button class="btn" id="btn-newtpl-ok" type="button">Hinzufügen</button>
+        <button class="btn" id="btn-newtpl-no" type="button" hidden>Abbrechen</button>
       </div>
       <p class="note" id="newtpl-note" style="margin-top:6px"></p>
     </div>
     <button class="linkbtn" id="btn-tpl-edit" type="button">Vorlagen bearbeiten</button>
-    <span class="note" id="tpl-hint" hidden>· Lange drücken und ziehen zum Sortieren</span>
+    <span class="note" id="tpl-hint" hidden>· Text antippen zum Ändern, × zum Löschen, lange drücken und ziehen zum Sortieren</span>
   </div>
 
   <div class="field">
@@ -496,15 +504,63 @@ function templates(){
     return t ? {text:t.slice(0,200), area:/^p/i.test(a || '') ? 'p' : /^b/i.test(a || '') ? 'b' : null, cat:(c || '').slice(0,30) || null} : null;
   }).filter(Boolean).slice(0, 40);
 }
+/* Knopf im Bearbeiten-Modus: Text öffnet zum Ändern, nur das × löscht */
+function editChip(cls, name, on, edit, remove){
+  return el('span', {class:'chip del' + cls + (on ? ' on' : '')},
+    el('button', {type:'button', class:'lbl', 'aria-label':name + ' ändern', onclick:edit}, name),
+    el('button', {type:'button', class:'x', 'aria-label':name + ' löschen', onclick:remove}, el('span', {'aria-hidden':'true'}, '×')));
+}
+/* tplEd: Vorlage, die gerade geändert wird, samt der vorherigen Auswahl im Formular */
+let tplEd = null, catEd = null;
+function openTpl(t){
+  const keep = tplEd ? tplEd.keep : {area:draft.area, cat:draft.cat};
+  tplEd = {text:t.text, keep};
+  if(t.area) draft.area = t.area;
+  draft.cat = t.cat ? store.cats[draft.area].find(c => c.toLowerCase() === t.cat.toLowerCase()) || t.cat : null;
+  $('f-newtpl').value = t.text;
+  showTplRow();
+  renderTpl(); renderChips();
+}
+function showTplRow(){
+  $('newtpl-row').hidden = false;
+  $('btn-newtpl-ok').textContent = tplEd ? 'Übernehmen' : 'Hinzufügen';
+  $('btn-newtpl-no').hidden = !tplEd;
+  renderTplNote();
+  $('f-newtpl').focus();
+}
+function closeTpl(restore){
+  $('newtpl-row').hidden = true;
+  if(!tplEd) return;
+  if(restore !== false){ draft.area = tplEd.keep.area; draft.cat = tplEd.keep.cat; }
+  tplEd = null; $('f-newtpl').value = '';
+  renderTpl(); renderChips();
+}
+function openCat(cat){
+  catEd = cat;
+  $('f-newcat').value = cat;
+  showCatRow();
+  renderChips();
+}
+function showCatRow(){
+  $('newcat-row').hidden = false;
+  $('btn-newcat-ok').textContent = catEd ? 'Übernehmen' : 'Hinzufügen';
+  $('btn-newcat-no').hidden = !catEd;
+  $('f-newcat').focus();
+}
+function closeCat(){
+  $('newcat-row').hidden = true;
+  if(!catEd) return;
+  catEd = null; $('f-newcat').value = '';
+}
 function renderTpl(){
   if(drag) return;
   $('tpl-hint').hidden = !tplEdit;
   const list = templates();
   const box = $('tpl-chips');
   box.replaceChildren(...list.map((t, i) => tplEdit
-    ? el('button', {type:'button', class:'chip tpl del', 'aria-label':'Vorlage ' + t.text + ' entfernen', onclick:() => removeTpl(i)}, t.text + ' ×')
+    ? editChip(' tpl', t.text, tplEd && tplEd.text === t.text, () => openTpl(t), () => removeTpl(i))
     : el('button', {type:'button', class:'chip tpl', onclick:() => applyTpl(t)}, t.text)));
-  if(!tplEdit) box.append(el('button', {type:'button', class:'chip ghost', id:'btn-newtpl', onclick:() => { $('newtpl-row').hidden = false; renderTplNote(); $('f-newtpl').focus(); }}, '+ Neu'));
+  if(!tplEdit) box.append(el('button', {type:'button', class:'chip ghost', id:'btn-newtpl', onclick:showTplRow}, '+ Neu'));
   $('btn-tpl-edit').textContent = tplEdit ? 'Fertig' : 'Vorlagen bearbeiten';
   $('btn-tpl-edit').hidden = !tplEdit && !list.length;
 }
@@ -523,14 +579,18 @@ function setTemplates(list){
 function addTpl(){
   const text = $('f-newtpl').value.replace(/\|/g, '/').trim(), list = templates();
   if(!text) return;
-  if(list.some(t => t.text.toLowerCase() === text.toLowerCase())){ toast('Diese Vorlage gibt es schon.'); return; }
-  if(!setTemplates([...list, {text, area:draft.area, cat:draft.cat}])) return;
-  $('f-newtpl').value = ''; $('newtpl-row').hidden = true;
-  toast('Vorlage gespeichert.');
+  const at = tplEd ? list.findIndex(t => t.text === tplEd.text) : -1;
+  if(list.some((t, i) => i !== at && t.text.toLowerCase() === text.toLowerCase())){ toast('Diese Vorlage gibt es schon.'); return; }
+  const next = {text, area:draft.area, cat:draft.cat}, was = !!tplEd;
+  if(at < 0) list.push(next); else list[at] = next;
+  if(!setTemplates(list)) return;
+  $('f-newtpl').value = ''; closeTpl();
+  toast(was ? 'Vorlage geändert.' : 'Vorlage gespeichert.');
 }
 function removeTpl(i){
   const list = templates(), [gone] = list.splice(i, 1);
   if(!gone || !setTemplates(list)) return;
+  if(tplEd && tplEd.text === gone.text) closeTpl();
   toast('Vorlage entfernt.', 'Rückgängig', () => {
     const l = templates();
     if(!l.some(t => t.text === gone.text)) l.splice(Math.min(i, l.length), 0, gone);
@@ -809,15 +869,13 @@ function renderChips(){
   box.replaceChildren();
   for(const cat of store.cats[draft.area]){
     if(catEdit){
-      box.append(el('button', {type:'button', class:'chip del', 'aria-label':cat + ' entfernen', onclick:() => removeCat(cat)}, cat + ' ×'));
+      box.append(editChip('', cat, catEd === cat, () => openCat(cat), () => removeCat(cat)));
     }else{
       box.append(el('button', {type:'button', class:'chip', 'aria-pressed':String(draft.cat === cat),
         onclick:() => { draft.cat = draft.cat === cat ? null : cat; renderChips(); }}, cat));
     }
   }
-  if(!catEdit) box.append(el('button', {type:'button', class:'chip ghost', onclick:() => {
-    $('newcat-row').hidden = false; $('f-newcat').focus();
-  }}, '+ Neu'));
+  if(!catEdit) box.append(el('button', {type:'button', class:'chip ghost', onclick:showCatRow}, '+ Neu'));
   $('btn-cat-edit').textContent = catEdit ? 'Fertig' : 'Kategorien bearbeiten';
   $('form-title').textContent = draft.editId ? 'Eintrag ändern' : 'Neue Tätigkeit';
   $('btn-save').textContent = draft.editId ? 'Änderung speichern' : 'Eintrag speichern';
@@ -1089,6 +1147,7 @@ function renderAll(){ renderWeek(); renderTpl(); renderChips(); renderList(); re
 /* ---------- Aktionen ---------- */
 function formError(msg){ const e = $('form-err'); e.textContent = msg || ''; e.hidden = !msg; }
 function saveEntry(){
+  closeTpl();
   readFields();
   const text = draft.text.trim();
   const dur = parseDur(draft.dur);
@@ -1115,6 +1174,7 @@ function startEdit(id){
   const e = store.entries.find(x => x.id === id);
   if(!e) return;
   draft = {date:e.date, time:e.time || '', area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), trip:e.trip, editId:id};
+  closeTpl(false); closeCat();
   catEdit = false; tplEdit = false; formError('');
   fillFields(); renderTpl(); renderChips();
   $('form').scrollIntoView({block:'start', behavior:'smooth'});
@@ -1141,6 +1201,20 @@ function addCat(){
   const name = $('f-newcat').value.trim();
   if(!name) return;
   const list = store.cats[draft.area];
+  if(catEd){
+    const old = catEd, at = list.indexOf(old);
+    if(list.some((c, i) => i !== at && c.toLowerCase() === name.toLowerCase())){ toast('Diese Kategorie gibt es schon.'); return; }
+    if(at < 0) list.push(name); else list[at] = name;
+    if(draft.cat === old) draft.cat = name;
+    closeCat();
+    store.catsUpdated = Date.now();
+    /* Vorlagen mit dieser Kategorie ziehen mit */
+    const tpl = templates(), hit = t => t.cat && t.cat.toLowerCase() === old.toLowerCase() && (t.area || draft.area) === draft.area;
+    if(old !== name && tpl.some(hit)) setTemplates(tpl.map(t => hit(t) ? {...t, cat:name} : t)); else persist();
+    renderChips();
+    if(old !== name) toast('Kategorie geändert. Bestehende Einträge behalten den alten Namen.');
+    return;
+  }
   if(!list.some(c => c.toLowerCase() === name.toLowerCase())) list.push(name);
   draft.cat = list.find(c => c.toLowerCase() === name.toLowerCase());
   $('f-newcat').value = ''; $('newcat-row').hidden = true;
@@ -1152,6 +1226,7 @@ function removeCat(cat){
   const i = list.indexOf(cat);
   if(i < 0) return;
   list.splice(i, 1);
+  if(catEd === cat) closeCat();
   if(draft.cat === cat) draft.cat = null;
   store.catsUpdated = Date.now();
   persist(); renderChips();
@@ -1922,7 +1997,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-16';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-17';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -2046,13 +2121,15 @@ function start(){
   $('btn-prev').onclick = () => { weekStart = addDays(weekStart, -7); renderWeek(); renderList(); };
   $('btn-next').onclick = () => { weekStart = addDays(weekStart, 7); renderWeek(); renderList(); };
   $('btn-today').onclick = () => { weekStart = mondayOf(today()); renderWeek(); renderList(); };
-  $('seg-area').onclick = ev => { const a = ev.target.dataset.area; if(!a || a === draft.area) return; draft.area = a; draft.cat = null; $('newcat-row').hidden = true; renderChips(); };
+  $('seg-area').onclick = ev => { const a = ev.target.dataset.area; if(!a || a === draft.area) return; draft.area = a; draft.cat = null; closeCat(); renderChips(); };
   $('btn-trip').onclick = () => { draft.trip = !formTrip(); renderTrip(); };
   $('f-text').addEventListener('input', () => { renderTrip(); renderSave(); if(!$('form-err').hidden) formError(''); });
   $('seg-filter').onclick = ev => { const f = ev.target.dataset.filter; if(!f) return; filter = f; renderList(); };
-  $('btn-cat-edit').onclick = () => { catEdit = !catEdit; $('newcat-row').hidden = true; renderChips(); };
+  $('btn-cat-edit').onclick = () => { closeCat(); closeTpl(); catEdit = !catEdit; if(catEdit) tplEdit = false; renderTpl(); renderChips(); };
+  $('btn-newcat-no').onclick = () => { closeCat(); renderChips(); };
   $('btn-newcat-ok').onclick = addCat;
-  $('btn-tpl-edit').onclick = () => { tplEdit = !tplEdit; $('newtpl-row').hidden = true; renderTpl(); };
+  $('btn-tpl-edit').onclick = () => { closeCat(); closeTpl(); tplEdit = !tplEdit; if(tplEdit) catEdit = false; renderTpl(); renderChips(); };
+  $('btn-newtpl-no').onclick = () => closeTpl();
   $('btn-newtpl-ok').onclick = addTpl;
   sortable($('chips'), () => [...store.cats[draft.area]], names => { store.cats[draft.area] = names; store.catsUpdated = Date.now(); persist(); });
   sortable($('tpl-chips'), () => templates().map(t => t.text), names => { const l = templates(); setTemplates(names.map(n => l.find(t => t.text === n))); });
