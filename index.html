@@ -519,6 +519,9 @@ button{cursor:pointer}
 .day h3>*{white-space:nowrap}
 @media (max-width:480px){.day h3{display:grid;grid-template-columns:auto auto auto 1fr;padding-inline:12px;font-size:17px}.day h3::before{grid-area:1/1/3/2}.day h3 .now{grid-area:1/3;font-size:13px}.day h3 .d{grid-area:2/2/3/4;font-size:13px;line-height:1.2}.day h3 .linkbtn{grid-area:1/4/3/5}.entry{--t:52px;padding:9px 100px 9px 80px}.entry .tm{left:12px;font-size:15px}.entry::before{left:66px}.entry .acts{right:10px;gap:4px}.gap{padding-left:80px}.weekzone .seg{display:flex;width:100%}.weekzone .seg button{flex:1;padding-inline:6px}}
 @media (max-width:389px){.day h3{font-size:15.5px;gap:0 6px;padding-inline:9px}.day h3::before{width:34px;height:34px;font-size:17px}.day h3 .linkbtn{font-size:12.5px;padding:8px 7px}.day h3 .now{grid-area:2/3;font-size:12px;padding:0 6px}.day h3 .d{grid-area:2/2}.day h3{grid-template-columns:auto auto auto minmax(0,1fr)}.day h3 .linkbtn{justify-self:end}.entry{padding-right:92px}.entry .acts button{width:38px;height:38px}}
+/* Schmale Displays: Stift und Papierkorb unter dem Text, damit der Text die ganze Breite bekommt.
+   Das Feld daneben nennt dort nur die Kategorie; beruflich oder privat zeigt die Farbe. */
+@media (max-width:400px){.entry{padding-right:12px}.entry .meta{padding-right:96px;min-height:40px;align-content:center}.entry .acts{top:auto;bottom:9px;right:10px;height:40px;gap:8px}.entry .acts button{width:40px;height:40px}.pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill .ar{display:none}}
 .day h3 .linkbtn{margin-left:auto;font:600 14px var(--body);padding:8px 12px;border-radius:10px;background:var(--surface);color:var(--tint-ink)}
 .none .linkbtn{display:block;padding:6px 0 0}
 .gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--surface));padding:3px 14px 3px 96px}
@@ -1132,8 +1135,8 @@ const hm = m => Math.floor(m / 60) + ':' + pad(m % 60);
 const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
 const entriesOn = date => store.entries.filter(e => e.date === date);
 const monthDates = ym => { const [y, m] = ym.split('-').map(Number); return [...Array(new Date(y, m, 0).getDate())].map((_, i) => ym + '-' + pad(i + 1)); };
-function openDlg(title, ...nodes){ $('dlg-title').textContent = title; $('dlg-body').replaceChildren(...nodes.filter(Boolean)); $('dlg-close').parentElement.hidden = false; $('dlg').hidden = false; $('dlg-close').focus(); }
-function closeDlg(){ $('dlg').hidden = true; }
+function openDlg(title, ...nodes){ layerOpen('dlg'); $('dlg-title').textContent = title; $('dlg-body').replaceChildren(...nodes.filter(Boolean)); $('dlg-close').parentElement.hidden = false; $('dlg').hidden = false; $('dlg-close').focus(); }
+function closeDlg(fromBack){ if($('dlg').hidden) return; $('dlg').hidden = true; if(fromBack !== true) layerShut('dlg'); }
 /* Prüft den Tagesverlauf: v = alle Einträge eines Tages aus dayView */
 function dayGaps(v, date){
   const out = [], timed = v.filter(e => e.time);
@@ -1348,7 +1351,7 @@ function renderList(){
 }
 function entryNode(e){
   const meta = el('div', {class:'meta'},
-    el('span', {class:'pill', text: e.cat ? AREA[e.area] + ' · ' + e.cat : AREA[e.area]}),
+    el('span', {class:'pill'}, e.cat ? [el('span', {class:'ar', text:AREA[e.area] + ' · '}), e.cat] : AREA[e.area]),
     e.eff ? el('span', {class:'dur' + (e.auto ? ' auto' : ''), text:fmtDur(e.eff)}) : null,
     isTrip(e) && !/^(transit|fahrt)/i.test(e.cat || '') ? el('span', {class:'tag', text:'Fahrt'}) : null,
     e.sample ? el('span', {class:'tag', text:'Beispiel'}) : null,
@@ -1530,7 +1533,7 @@ function buildPdf(JsPDF, w, createdOn){
   const INK = [21,24,30], MUTED = [89,97,111], LINE = [217,222,231], COL = {b:[0,99,230], p:[18,122,72]};
   const textW = W - 2*M - LEFT - DURW;
   let y = M;
-  const need = h => { if(y + h > H - M - 8){ doc.addPage(); y = M; } };
+  const need = h => { if(y + h > H - M - 8){ doc.addPage(); y = M; return true; } return false; };
 
   doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.setTextColor(...INK);
   doc.text('Wochenbericht', M, y + 6);
@@ -1554,30 +1557,37 @@ function buildPdf(JsPDF, w, createdOn){
   }
   y = Math.max(y + 26, ry + 4);
 
-  for(const d of w.days){
-    need(16);
+  const dayHead = (d, more) => {
     doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
     y += 6;
     doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...INK);
     doc.text(pdfSafe(d.name), M, y);
+    if(more){ const x = M + doc.getTextWidth(pdfSafe(d.name)) + 2; doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MUTED); doc.text('(Fortsetzung)', x, y); }
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
     doc.text(fmtLong(d.date), W - M, y, {align:'right'});
     y += 6;
-    if(!d.entries.length){
-      doc.setFontSize(10); doc.setTextColor(...MUTED);
-      doc.text('Keine Einträge', M + LEFT, y);
-      y += 7;
-      continue;
-    }
-    for(const e of d.entries){
+  };
+  for(const d of w.days){
+    /* Maße aller Einträge vorab: Die Tageszeile bleibt mit dem ersten Eintrag zusammen */
+    const rows = d.entries.map(e => {
       doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
       const lines = doc.splitTextToSize(pdfSafe(e.text || e.cat || AREA[e.area]), textW);
       doc.setFontSize(8.5);
       const catLines = e.cat ? doc.splitTextToSize(pdfSafe(e.cat), LEFT - 6) : [];
       const tmLine = e.time ? (e.end ? e.time + ' - ' + e.end : e.time) : '';
       const off = tmLine ? 4.2 : 0;
-      const h = Math.max(lines.length * 4.9, off + 4.2 + catLines.length * 3.8) + 3.5;
-      need(h);
+      return {e, lines, catLines, tmLine, off, h:Math.max(lines.length * 4.9, off + 4.2 + catLines.length * 3.8) + 3.5};
+    });
+    need(12 + (rows.length ? Math.min(rows[0].h, 60) : 7));
+    dayHead(d);
+    if(!rows.length){
+      doc.setFontSize(10); doc.setTextColor(...MUTED);
+      doc.text('Keine Einträge', M + LEFT, y);
+      y += 7;
+      continue;
+    }
+    for(const {e, lines, catLines, tmLine, off, h} of rows){
+      if(need(h)) dayHead(d, true);
       doc.setFillColor(...COL[e.area]); doc.rect(M, y - 3.2, 1.1, h - 3, 'F');
       if(tmLine){ doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...INK); doc.text(tmLine, M + 3.5, y); }
       doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...COL[e.area]);
@@ -1654,6 +1664,7 @@ function makePdfBlob(){
 const pdfName = w => 'Wochenbericht_' + w.year + '-KW' + pad(w.week) + '.pdf';
 async function openPreview(){
   const pv = $('pv'), box = $('pv-pages');
+  layerOpen('pv');
   pv.hidden = false; $('mailbox').hidden = true;
   document.body.style.overflow = 'hidden';
   box.replaceChildren(el('p', {class:'pv-msg', text:'Vorschau wird erstellt …'}));
@@ -1684,10 +1695,12 @@ async function openPreview(){
     box.replaceChildren(el('p', {class:'pv-msg', text:'Die Vorschau lässt sich gerade nicht anzeigen. Speichern und Teilen funktionieren trotzdem.'}));
   }
 }
-function closePreview(){
+function closePreview(fromBack){
+  if($('pv').hidden) return;
   $('pv').hidden = true; document.body.style.overflow = '';
   $('pv-pages').replaceChildren(); pvBlob = null;
   $('btn-preview').focus();
+  if(fromBack !== true) layerShut('pv');
 }
 function savePvBlob(){
   if(!pvBlob) return;
@@ -1806,10 +1819,11 @@ function openProfile(){
   for(const k of FORM_KEYS) $('p-' + k).value = (k in P ? P[k] : profDefault(k)) || '';
   $('p-sign').checked = !!P.sign;
   profOpen = profForm();
+  layerOpen('sheet');
   $('sheet').hidden = false;
   $($('p-acct').value ? 'p-name' : 'p-acct').focus();
 }
-function closeProfile(){ $('sheet').hidden = true; $('btn-gear').focus(); }
+function closeProfile(how){ if($('sheet').hidden) return; $('sheet').hidden = true; $('btn-gear').focus(); if(how !== true) layerShut('sheet', how === 'stay'); }
 function saveProfile(){
   const acct = $('p-acct').value.trim().toLowerCase();
   if(acct && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(acct)){ toast('Bitte das Google-Konto als vollständige E-Mail-Adresse eintragen.'); $('p-acct').focus(); return; }
@@ -1824,8 +1838,9 @@ function saveProfile(){
     store.profileUpdated = Date.now();
     persist();
   }
-  closeProfile();
   const now = user ? user.email : lsGet(LAST_USER) || '';
+  /* Folgt gleich die Anmeldung, bleibt der Verlauf unberührt (kein Zurückspringen kurz vor dem Wechsel zu Google) */
+  closeProfile(acct && acct !== now ? 'stay' : undefined);
   lsSet(KONTO, acct || null);
   renderAll();
   toast('Einstellungen gespeichert.');
@@ -2033,6 +2048,23 @@ function helpBack(){
   if(helpSkip){ helpSkip--; return; }
   if($('help').hidden) return;
   if(helpAt != null){ helpHome(); $('hp-body').scrollTop = helpTop; } else hideHelp();
+}
+
+/* ---------- Zurück-Taste: schließt das oberste Fenster, statt die App zu verlassen ---------- */
+let backSkip = 0;
+function layerOpen(id){ if(!history.state || history.state.layer !== id) history.pushState({layer:id}, ''); }
+/* Von Hand geschlossen: den eigenen Eintrag im Verlauf wieder entfernen (stay: nur entwerten) */
+function layerShut(id, stay){
+  if(!history.state || history.state.layer !== id) return;
+  if(stay) return void history.replaceState(null, '');
+  backSkip++; history.back();
+}
+function onBack(){
+  if(backSkip){ backSkip--; return; }
+  if(!$('dlg').hidden) return closeDlg(true);
+  if(!$('pv').hidden) return closePreview(true);
+  if(!$('sheet').hidden) return closeProfile(true);
+  helpBack();
 }
 
 const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.end || draft.time || draft.cat || draft.editId || recOn) || !$('newcat-row').hidden || !$('newtpl-row').hidden || !!drag || !$('sheet').hidden || !$('pv').hidden || !$('help').hidden || !$('dlg').hidden; };
@@ -2433,7 +2465,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-36';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-37';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -2536,6 +2568,8 @@ function toggleMic(){
 
 /* ---------- Start ---------- */
 function start(){
+  /* Reste eines früheren Fensters im Verlauf (nach Neuladen) entwerten */
+  try{ if(history.state) history.replaceState(null, ''); }catch(e){}
   const last = lsGet(LAST_USER);
   if(last) KEY = 'wochenbericht.v2.' + last;
   load();
@@ -2605,7 +2639,7 @@ function start(){
   $('btn-gear').onclick = openProfile;
   $('btn-help').onclick = openHelp;
   $('hp-close').onclick = closeHelp;
-  addEventListener('popstate', helpBack);
+  addEventListener('popstate', onBack);
   $('hp-q').addEventListener('input', () => { if(helpAt != null) helpUp(); else helpHome(); });
   $('hp-q').addEventListener('keydown', ev => { if(ev.key === 'Enter'){ ev.preventDefault(); $('hp-q').blur(); } });
   $('btn-prof-cancel').onclick = closeProfile;
