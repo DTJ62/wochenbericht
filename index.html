@@ -194,7 +194,9 @@ button{cursor:pointer}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 .actions .primary{flex:1;min-width:180px}
 #btn-save{min-height:56px;border-radius:16px;font:600 18px/1 var(--display)}
-#btn-save:disabled{opacity:1;background:#dde2ea;color:var(--muted)}
+#btn-save{border:2px solid var(--area);box-shadow:0 4px 14px color-mix(in srgb,var(--area) 32%,transparent)}
+/* Noch ohne Text: heller, aber mit farbiger Fläche und kräftigem Rand klar vom Grund abgehoben */
+#btn-save:disabled{opacity:1;background:color-mix(in srgb,var(--area) 20%,var(--surface));color:color-mix(in srgb,var(--area) 80%,#000);box-shadow:0 2px 8px color-mix(in srgb,var(--area) 16%,transparent)}
 </style>
 <section class="form" id="form" data-area="b" aria-labelledby="form-title">
   <h2 id="form-title">Neue Tätigkeit</h2>
@@ -2394,7 +2396,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-29';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-30';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
