@@ -279,6 +279,8 @@ button{cursor:pointer}
 .count{font-size:15px;font-variant-numeric:tabular-nums}
 .sample{border:1px dashed #8fb2e2;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
 #list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border-radius:18px;scroll-padding-top:52px;scrollbar-width:thin;scrollbar-color:#7fa4d8 transparent}
+/* Platz am Ende, damit „Nach oben“ den letzten Eintrag nicht verdeckt */
+#list::after{content:"";flex:none;height:62px}
 #list>.day{flex:none;background:var(--surface);color:var(--ink);border-radius:18px;overflow:clip}
 /* Tageszeile bleibt oben im Fenster stehen, bis der nächste Tag sie ablöst */
 .day h3{display:flex;align-items:center;gap:0 9px;margin:0;padding:6px 14px;min-height:52px;letter-spacing:-.01em;font:650 18px/1.15 var(--display);position:sticky;top:0;z-index:2;background:var(--day);border-bottom:1px solid var(--line)}
@@ -539,6 +541,12 @@ button{cursor:pointer}
   <span id="toast-msg"></span>
   <button id="toast-act" type="button" hidden></button>
 </div>
+<style>
+.up{position:fixed;right:max(16px,calc(50% - 344px));bottom:18px;z-index:12;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 20px 0 15px;border:2px solid #fff;border-radius:999px;background:var(--accent);color:#fff;font:600 16px/1 var(--display);box-shadow:0 6px 20px rgba(0,50,130,.35)}
+.toast:not([hidden])+style+.up{bottom:92px}
+@media print{.up{display:none}}
+</style>
+<button class="up" id="btn-up" type="button" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>Nach oben</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -2396,7 +2404,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-30';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-31';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -2539,6 +2547,10 @@ function start(){
   $('f-newcat').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addCat(); } };
   $('f-date').addEventListener('input', renderDay);
   $('btn-save').onclick = saveEntry;
+  /* „Nach oben“ erscheint, sobald der Speichern-Knopf nach oben aus dem Bild gescrollt ist */
+  $('btn-up').onclick = () => { scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); };
+  const showUp = () => { $('btn-up').hidden = $('btn-save').getBoundingClientRect().bottom > 0; };
+  addEventListener('scroll', showUp, {passive:true}); addEventListener('resize', showUp);
   $('btn-cancel').onclick = cancelEdit;
   $('btn-mic').onclick = toggleMic;
   $('btn-sample-off').onclick = () => { store.samplesDismissed = true; cache(); renderList(); };
