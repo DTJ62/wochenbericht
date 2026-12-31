@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wochenbericht</title>
+<meta name="theme-color" content="#0f6b78">
+<meta name="description" content="Wochenbericht: berufliche und private Tätigkeiten erfassen, Bericht als PDF, Sicherung in Google Drive.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: eine Spalte, max. 720px. Petrol = beruflich, Pflaume = privat; die Farbe trägt den Bereich durch Formular, Liste und PDF. */
+:root{--bg:#eef1f2;--surface:#ffffff;--ink:#16262b;--muted:#5c6f75;--line:#d5dcde;--accent:#0f6b78;--private:#8a4b7a;--on-area:#ffffff;--danger:#b3362b;
+--display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1719;--surface:#18252a;--ink:#e6eef0;--muted:#93a6ac;--line:#2b3b40;--accent:#4fb6c4;--private:#cf93c0;--on-area:#08191c;--danger:#ef8a7f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1719;--surface:#18252a;--ink:#e6eef0;--muted:#93a6ac;--line:#2b3b40;--accent:#4fb6c4;--private:#cf93c0;--on-area:#08191c;--danger:#ef8a7f}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body)}
+main{max-width:720px;margin:0 auto;padding:0 16px 96px;display:flex;flex-direction:column;gap:20px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+[data-area="b"]{--area:var(--accent)}
+[data-area="p"]{--area:var(--private)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:500}
+.btn.primary{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.note{color:var(--muted);font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto;padding:14px 16px 6px}
+.brand{font:700 22px/1.1 var(--display);letter-spacing:-.01em;margin:0;flex:1}
+.sync{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;min-height:36px;font-size:13px;color:var(--muted);min-width:0;flex:0 1 auto}
+.top .brand{flex:1 0 auto}
+@media (max-width:480px){.brand{font-size:19px}.top{gap:8px}}
+.sync span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.sync[data-s="ok"] .dot{background:#2f8f5b}
+.sync[data-s="busy"] .dot{background:var(--accent);animation:pulse 1s ease-in-out infinite alternate}
+.sync[data-s="err"]{border-color:var(--danger);color:var(--danger)}
+.sync[data-s="err"] .dot{background:var(--danger)}
+@keyframes pulse{to{opacity:.25}}
+.gear{order:3;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ink);flex:none}
+.top .sync{order:2}
+/* Zwei Farbwelten für die Orientierung: Eingabe und Wochensummen kühl (Petrol), Tagesliste warm (Sand). Gefärbt sind die Flächen, auf denen der Text steht. */
+:root{--in:#d3e8ec;--in-line:#9fc3ca;--in-field:#ffffff;--li:#f3e3b4;--li-card:#fff6dc;--day:#6b4e14;--day-ink:#fff6dc;--li-line:#d6c283;--zone-muted:#4a5c62}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--in:#163a42;--in-line:#2c5c67;--in-field:#0f1719;--li:#262010;--li-card:#332b17;--day:#d3b158;--day-ink:#231a06;--li-line:#5a4c26;--zone-muted:#b3c3c8}}
+:root[data-theme="dark"]{--in:#163a42;--in-line:#2c5c67;--in-field:#0f1719;--li:#262010;--li-card:#332b17;--day:#d3b158;--day-ink:#231a06;--li-line:#5a4c26;--zone-muted:#b3c3c8}
+#form.card,#work.card{background:var(--in);border-color:var(--in-line);--muted:var(--zone-muted);--line:var(--in-line)}
+#form .field input:not(:disabled),#form .field textarea,#form #f-newcat,#form #f-newtpl,#form .chip:not([aria-pressed="true"]):not(.ghost):not(.lift){background:var(--in-field)}
+main #list{background:var(--li);border-color:var(--li-line);--muted:var(--zone-muted);--line:var(--li-line)}
+/* Jeder Tag ist ein eigener Block: dunkle Kopfzeile, danach ein Streifen in der Seitenfarbe als Lücke zum nächsten Tag */
+#list .day h3{background:var(--day);color:var(--day-ink);border-bottom:0;margin-bottom:10px;padding:11px 14px;font-size:17px}
+#list .day h3 .d,#list .day h3 .linkbtn{color:inherit}
+#list .day h3 .now{background:var(--day-ink);border-color:var(--day-ink);color:var(--day);font-weight:700}
+main #list{gap:0}
+@media (max-width:389px){#list .day h3{font-size:14px;padding:11px 10px;gap:5px}}
+#list .day:not(:last-child)::after{content:"";display:block;height:14px;margin:12px -12px 0;background:var(--bg);border:solid var(--li-line);border-width:1px 0 0}
+#list .entry{background:var(--li-card);border-color:var(--li-line) var(--li-line) var(--li-line) var(--area)}
+.week .range,.count,.sample{color:var(--muted)}
+.help{order:3;width:42px;height:42px;border-radius:50%;border:1px solid var(--accent);background:var(--accent);color:var(--on-area);display:grid;place-items:center;flex:none;font:700 21px/1 var(--display);padding:0}
+/* Schmale Handys: Sicherungsanzeige unter den Namen, damit neben ? und Zahnrad nichts abgeschnitten wird */
+@media (max-width:480px){
+  .top{display:grid;grid-template-columns:1fr auto auto;column-gap:8px;row-gap:0;align-items:center}
+  .top .brand{grid-area:1/1}
+  .top .sync{grid-area:2/1;justify-self:start;max-width:100%;border:0;background:none;padding:2px 0;min-height:30px}
+  .help{grid-area:1/2/3/3}
+  .gear{grid-area:1/3/3/4}
+}
+</style>
+<header class="top">
+  <h1 class="brand">Wochenbericht</h1>
+  <button class="help" id="btn-help" type="button" aria-label="Hilfe" title="Hilfe">?</button>
+  <button class="gear" id="btn-gear" type="button" aria-label="Einstellungen" title="Einstellungen">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+  </button>
+  <button class="sync" id="sync-chip" type="button" data-s="busy" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="sync-text">Verbinde mit Drive …</span></button>
+</header>
+
+<main>
+
+<style>
+.login{display:flex;flex-direction:column;gap:10px;border-left:4px solid var(--accent)}
+.login h2{font:700 17px/1.2 var(--display);margin:0}
+.gbtn{display:inline-flex;align-items:center;gap:10px;align-self:flex-start}
+</style>
+<section class="card login" id="login-card" hidden>
+  <h2 id="login-title">Mit Google anmelden</h2>
+  <p class="note" id="login-text">Melde Dich mit Deinem Google-Konto an. Deine Einträge werden dann bei jeder Änderung in Deinem Google Drive gesichert, im Ordner „Wochenbericht (App)“. Die App sieht nur die Dateien, die sie selbst anlegt.</p>
+  <button class="btn primary gbtn" id="btn-login" type="button">
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+    <span id="btn-login-label">Mit Google anmelden</span>
+  </button>
+  <button class="linkbtn" id="btn-other" type="button" hidden style="align-self:flex-start">Anderes Konto verwenden</button>
+</section>
+<section class="card login" id="carry-card" hidden>
+  <h2>Einträge übernehmen?</h2>
+  <p class="note" id="carry-text"></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn primary" id="btn-carry-yes" type="button">Übernehmen</button>
+    <button class="btn" id="btn-carry-no" type="button">Nicht übernehmen</button>
+  </div>
+</section>
+
+<style>
+.week{display:flex;align-items:center;gap:8px}
+.week .nav{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
+.week .label{flex:1;min-width:0;text-align:center}
+.week .kw{font:700 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.week .range{font-size:14px;font-variant-numeric:tabular-nums}
+.week .today{min-height:44px;padding:0 12px}
+</style>
+<section class="week" aria-label="Woche wählen">
+  <button class="nav" id="btn-prev" type="button" aria-label="Vorherige Woche">‹</button>
+  <div class="label" aria-live="polite">
+    <div class="kw" id="kw"></div>
+    <div class="range" id="range"></div>
+  </div>
+  <button class="nav" id="btn-next" type="button" aria-label="Nächste Woche">›</button>
+  <button class="btn today" id="btn-today" type="button">Heute</button>
+</section>
+
+<style>
+.form{display:flex;flex-direction:column;gap:14px}
+.form h2,.out h2{font:700 17px/1.2 var(--display);margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:9px 14px;min-height:42px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--area,var(--ink));color:var(--on-area,var(--surface))}
+.seg.neutral button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;min-height:38px;font-size:15px}
+.chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--on-area);font-weight:600}
+.chip.ghost{border-style:dashed;color:var(--muted)}
+.chip.del{display:inline-flex;align-items:stretch;padding:0}
+.chip.del button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip.del .lbl{padding:7px 4px 7px 13px;border-radius:999px 0 0 999px;text-align:left}
+.chip.del .x{width:38px;padding:0;display:grid;place-items:center;border-radius:999px}
+.chip.del .x span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger);font-size:18px;font-weight:600;line-height:1}
+.chip.del .x:hover span{background:var(--danger);color:var(--surface)}
+.chip.del.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#chips .chip,#tpl-chips .chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chip.lift{position:relative;z-index:5;background:var(--surface);color:var(--ink);border-color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:grabbing}
+.linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
+.field input:disabled{background:transparent;border-style:dashed;color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1;cursor:not-allowed}
+.field label{font-size:13px;color:var(--muted);font-weight:500}
+.field input,.field textarea,#f-newcat,#f-newtpl{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;min-height:47px;width:100%}
+.textwrap{position:relative}
+.textwrap textarea{min-height:92px;resize:vertical;padding-right:56px;display:block}
+.mic{position:absolute;right:8px;bottom:8px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.mic[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
+.partial{color:var(--muted);font-style:italic;font-size:14px;min-height:0}
+.err{color:var(--danger);font-size:14px;margin:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions .primary{flex:1;min-width:180px}
+</style>
+<section class="card form" id="form" data-area="b" aria-labelledby="form-title">
+  <div class="row" style="justify-content:space-between">
+    <h2 id="form-title">Neue Tätigkeit</h2>
+    <div class="seg" id="seg-area" role="group" aria-label="Bereich">
+      <button type="button" data-area="b" aria-pressed="true">Beruflich</button>
+      <button type="button" data-area="p" aria-pressed="false">Privat</button>
+    </div>
+    <button class="chip trip" id="btn-trip" type="button" aria-pressed="false">Fahrt</button>
+  </div>
+
+  <div>
+    <div class="chips" id="chips" role="group" aria-label="Schnellauswahl Kategorie"></div>
+    <div class="row" id="newcat-row" hidden style="margin-top:8px">
+      <input id="f-newcat" type="text" maxlength="30" placeholder="Name der Kategorie" aria-label="Neue Kategorie" style="flex:1;min-width:150px">
+      <button class="btn" id="btn-newcat-ok" type="button">Hinzufügen</button>
+      <button class="btn" id="btn-newcat-no" type="button" hidden>Abbrechen</button>
+    </div>
+    <button class="linkbtn" id="btn-cat-edit" type="button">Kategorien bearbeiten</button>
+    <span class="note" id="cat-hint" hidden>· Text antippen zum Ändern, × zum Löschen, lange drücken und ziehen zum Sortieren</span>
+  </div>
+
+  <div>
+    <h2 style="margin-bottom:10px">Vorlagen</h2>
+    <div class="chips" id="tpl-chips" role="group" aria-label="Vorlagen für Tätigkeiten"></div>
+    <div id="newtpl-row" hidden style="margin-top:8px">
+      <div class="row">
+        <input id="f-newtpl" type="text" maxlength="120" placeholder="Text der Vorlage" aria-label="Neue Vorlage" style="flex:1;min-width:150px">
+        <button class="btn" id="btn-newtpl-ok" type="button">Hinzufügen</button>
+        <button class="btn" id="btn-newtpl-no" type="button" hidden>Abbrechen</button>
+      </div>
+      <p class="note" id="newtpl-note" style="margin-top:6px"></p>
+    </div>
+    <button class="linkbtn" id="btn-tpl-edit" type="button">Vorlagen bearbeiten</button>
+    <span class="note" id="tpl-hint" hidden>· Text antippen zum Ändern, × zum Löschen, lange drücken und ziehen zum Sortieren</span>
+  </div>
+
+  <div class="field">
+    <label for="f-text">Was hast Du gemacht?</label>
+    <div class="textwrap">
+      <textarea id="f-text" rows="3" placeholder="z. B. Angebote vergleichen"></textarea>
+      <button class="mic" id="btn-mic" type="button" hidden aria-pressed="false" aria-label="Diktat starten">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+      </button>
+    </div>
+    <div class="partial" id="partial" aria-live="polite"></div>
+    <p class="note" id="mic-hint">Diktieren: auf dem Handy die Mikrofon-Taste der Tastatur antippen, unter Windows die Tasten Windows + H drücken.</p>
+  </div>
+
+  <div class="row" style="align-items:flex-end">
+    <div class="field">
+      <label for="f-date">Datum</label>
+      <input id="f-date" type="date">
+    </div>
+    <div class="field">
+      <label for="f-time">Uhrzeit (Beginn)</label>
+      <input id="f-time" type="time" step="300">
+    </div>
+    <div class="field">
+      <label for="f-end">Uhrzeit (Ende)</label>
+      <input id="f-end" type="time" step="300">
+    </div>
+    <div class="field">
+      <label for="f-dur">Dauer</label>
+      <input id="f-dur" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" placeholder="automatisch" title="z. B. 1,5 oder 1:30 oder 90m" autocomplete="off">
+    </div>
+  </div>
+  <p class="note" id="end-note" hidden></p>
+
+  <p class="err" id="form-err" role="alert" hidden></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-save" type="button">Eintrag speichern</button>
+    <button class="btn" id="btn-cancel" type="button" hidden>Abbrechen</button>
+  </div>
+</section>
+
+<style>
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.count{font-size:14px;font-variant-numeric:tabular-nums}
+.sample{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+#list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border:1px solid var(--line);border-radius:14px;padding:0 12px 12px;scroll-padding-top:46px;scrollbar-width:thin}
+#list>.day{flex:none}
+/* Tageszeile bleibt oben im Fenster stehen, bis der nächste Tag sie ablöst */
+.day h3{display:flex;align-items:baseline;gap:8px;margin:0 -12px 8px;padding:9px 14px;font:700 15px/1.2 var(--display);position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-bottom:1px solid var(--line)}
+.day h3 .d{color:var(--ink);font:400 14px var(--body);font-variant-numeric:tabular-nums}
+.day h3 .now{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 7px}
+.day .none{color:var(--muted);font-size:14px;padding:2px 0 0 14px;border-left:2px solid var(--line)}
+.entries{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
+.entry{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--area);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.entry .txt{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.entry .tm{font-weight:600;font-variant-numeric:tabular-nums;margin-right:6px}
+.entry .dur.auto::after{content:" (auto)";opacity:.7}
+.chip.tpl{border-style:solid;font-size:14px}
+.entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.pill{color:var(--area);background:color-mix(in srgb,var(--area) 13%,transparent);border-radius:999px;padding:2px 9px;font-weight:600}
+.entry .dur{font-variant-numeric:tabular-nums}
+.entry .tag{border:1px dashed var(--line);border-radius:999px;padding:1px 8px}
+.entry .acts{margin-left:auto;display:flex;gap:12px}
+.entry .acts button{border:0;background:none;padding:4px 0;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+</style>
+<section aria-labelledby="list-title" style="display:flex;flex-direction:column;gap:12px">
+  <div class="listhead">
+    <div class="seg neutral" id="seg-filter" role="group" aria-label="Anzeige filtern">
+      <button type="button" data-filter="all" aria-pressed="true">Alle</button>
+      <button type="button" data-filter="b" aria-pressed="false">Beruflich</button>
+      <button type="button" data-filter="p" aria-pressed="false">Privat</button>
+      <button type="button" data-filter="f" aria-pressed="false">Fahrt</button>
+    </div>
+    <span class="count" id="count"></span>
+  </div>
+  <h2 id="list-title" hidden>Einträge der Woche</h2>
+  <style>.trip{border-radius:10px;min-height:44px;font-weight:500}.trip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}#work{padding:12px 16px;font-variant-numeric:tabular-nums}#work table{width:100%;border-collapse:collapse;margin-bottom:6px}#work th,#work td{text-align:left;padding:3px 0}#work th{font-size:13px;color:var(--muted);font-weight:500}#work .n{text-align:right;padding-left:10px;white-space:nowrap}#work td.n{font-weight:600}</style>
+  <div class="card" id="work" hidden></div>
+  <div class="sample" id="sample-banner" hidden>
+    <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
+    <button class="linkbtn" id="btn-sample-off" type="button">Beispiele entfernen</button>
+  </div>
+  <p class="note warn" id="hints" hidden></p>
+  <div id="list" tabindex="0" role="region" aria-label="Einträge der Woche, scrollbar"></div>
+</section>
+
+<style>
+.out{display:flex;flex-direction:column;gap:12px}
+.out textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:14px}
+.sep{border:0;border-top:1px solid var(--line);margin:4px 0}
+.warn{color:var(--danger)}
+</style>
+<section class="card out" aria-labelledby="out-title">
+  <h2 id="out-title">Bericht ausgeben</h2>
+  <p class="note" id="out-scope"></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-preview" type="button">PDF-Vorschau</button>
+    <button class="btn" id="btn-pdf" type="button" hidden>PDF speichern</button>
+    <button class="btn" id="btn-copy" type="button">Als Text kopieren</button>
+    <button class="btn" id="btn-month" type="button">Monatsübersicht</button>
+    <button class="btn" id="btn-xlsx" type="button">Excel-Export</button>
+  </div>
+  <p class="note" id="pdf-note">PDF-Export wird vorbereitet …</p>
+  <textarea id="report-text" readonly hidden aria-label="Bericht als Text"></textarea>
+
+  <hr class="sep">
+  <h2>Google Drive</h2>
+  <p class="note" id="acct-line">Nicht angemeldet.</p>
+  <p class="note" id="store-note">Jede Änderung wird sofort in Deinem Google Drive gesichert (Ordner „Wochenbericht (App)“, Datei „wochenbericht-daten.json“). Drive hebt ältere Fassungen automatisch auf. Handy und PC gleichen sich beim Öffnen ab.</p>
+  <p class="note" id="drive-detail"></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-sync" type="button">Jetzt mit Drive abgleichen</button>
+    <a class="btn" id="lnk-folder" hidden target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Ordner in Drive öffnen</a>
+    <button class="btn" id="btn-switch" type="button" hidden>Konto wechseln</button>
+    <button class="btn" id="btn-logout" type="button" hidden>Abmelden</button>
+  </div>
+
+  <hr class="sep">
+  <h2>Als App installieren</h2>
+  <p class="note" id="inst-note"><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. <b>iPhone (Safari):</b> Teilen-Symbol → „Zum Home-Bildschirm“. <b>PC (Chrome oder Edge):</b> Installieren-Symbol rechts in der Adressleiste. Danach startet die App mit eigenem Symbol und Fenster.</p>
+  <div class="actions">
+    <button class="btn" id="btn-install" type="button" hidden>App installieren</button>
+  </div>
+
+  <hr class="sep">
+  <h2>Datei-Sicherung</h2>
+  <div class="actions">
+    <button class="btn" id="btn-backup" type="button" hidden>Sicherung speichern</button>
+    <button class="btn" id="btn-restore" type="button">Sicherung laden</button>
+    <input id="f-restore" type="file" accept=".json,application/json,text/plain" hidden aria-label="Sicherungsdatei wählen">
+  </div>
+</section>
+
+<p class="note" style="text-align:center"><span id="ver-text"></span> · <button class="linkbtn" id="btn-update" type="button">Nach neuer Fassung suchen</button></p>
+
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;max-width:calc(100% - 32px);font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:10}
+.toast button{border:0;background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+</style>
+<style>
+.sheet-bg{position:fixed;inset:0;background:rgba(10,20,24,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
+.sheet{background:var(--surface);color:var(--ink);border-radius:16px;width:100%;max-width:520px;padding:18px 16px;display:flex;flex-direction:column;gap:12px;margin:24px 0;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.sheet h2{font:700 19px/1.2 var(--display);margin:0}
+.sheet textarea{min-height:70px;resize:vertical}
+.sheet .row{gap:10px}
+.sheet .chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}
+.sheet .chk input{width:20px;height:20px;accent-color:var(--accent)}
+</style>
+<div class="sheet-bg" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 id="sheet-title">Einstellungen</h2>
+    <div class="field"><label for="p-acct">Google-Konto für die Sicherung in Drive</label><input id="p-acct" type="email" inputmode="email" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="name@gmail.com"></div>
+    <p class="note" style="margin-top:-6px">Nach dem Speichern öffnet sich die Anmeldung für genau dieses Konto. Das Passwort gibst Du nur bei Google ein. Jedes Konto hat eigene Einträge und Angaben und muss für die App freigeschaltet sein.</p>
+    <hr class="sep">
+    <h2 style="font-size:17px">Persönliche Angaben</h2>
+    <p class="note">Erscheinen im Kopf des PDF-Berichts und werden mit Deinen Einträgen in Drive gesichert. Leere Felder bleiben im PDF weg.</p>
+    <div class="field"><label for="p-name">Name mit Titel</label><input id="p-name" type="text" maxlength="120" autocomplete="name" placeholder="z. B. Dr. Max Muster"></div>
+    <div class="field"><label for="p-role">Funktion</label><input id="p-role" type="text" maxlength="120" autocomplete="organization-title" placeholder="z. B. Geschäftsführer"></div>
+    <div class="field"><label for="p-org">Praxis / Unternehmen</label><input id="p-org" type="text" maxlength="160" autocomplete="organization"></div>
+    <div class="field"><label for="p-addr">Anschrift</label><textarea id="p-addr" maxlength="300" autocomplete="street-address" placeholder="Straße Nr.&#10;PLZ Ort"></textarea></div>
+    <div class="row">
+      <div class="field"><label for="p-phone">Telefon</label><input id="p-phone" type="tel" maxlength="60" autocomplete="tel"></div>
+      <div class="field"><label for="p-mail">E-Mail</label><input id="p-mail" type="email" maxlength="120" autocomplete="email"></div>
+    </div>
+    <div class="field"><label for="p-rcpt">Empfänger für Berichte per E-Mail (optional)</label><input id="p-rcpt" type="text" inputmode="email" maxlength="300" placeholder="name@beispiel.de, weitere mit Komma"></div>
+    <div class="row">
+      <div class="field"><label for="p-cc">Cc (optional)</label><input id="p-cc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
+      <div class="field"><label for="p-bcc">Bcc (optional)</label><input id="p-bcc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="p-lastKw">Letzter Eintrag des Tages: Stichwort</label><input id="p-lastKw" type="text" maxlength="80" placeholder="z. B. Abendsport"></div>
+      <div class="field" style="max-width:150px"><label for="p-lastDur">feste Dauer</label><input id="p-lastDur" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" placeholder="1:00"></div>
+    </div>
+    <p class="note" style="margin-top:-6px">Ist der letzte Eintrag eines Tages so beschriftet, setzt die App diese Dauer. Alle anderen Einträge laufen automatisch bis zum nächsten Eintrag.</p>
+    <label class="chk"><input id="p-sign" type="checkbox"> Unterschriftszeile am Ende des PDFs</label>
+    <div class="actions">
+      <button class="btn primary" id="btn-prof-save" type="button">Speichern</button>
+      <button class="btn" id="btn-prof-cancel" type="button">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.pv-bg{position:fixed;inset:0;background:rgba(10,20,24,.6);z-index:25;display:flex;flex-direction:column}
+.pv-bar{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pv-bar h2{font:700 16px/1.2 var(--display);margin:0;flex:1;min-width:120px}
+.pv-bar .btn{min-height:40px;padding:8px 12px}
+.pv-pages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.pv-pages canvas{width:100%;max-width:760px;height:auto;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.35);border-radius:2px}
+.pv-msg{color:#fff;font-size:15px;text-align:center;max-width:420px;margin:40px auto}
+.mailbox{background:var(--surface);border-top:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.mailbox ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.mailbox .actions{gap:8px}
+</style>
+<style>
+.hp-bg{position:fixed;inset:0;z-index:26;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+.hp-bar{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px 12px}
+.hp-in{max-width:760px;margin:0 auto;width:100%}
+.hp-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.hp-top h2{font:700 20px/1.2 var(--display);margin:0;flex:1}
+.hp-x{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:24px;line-height:1;padding:0}
+#hp-q{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px 12px;min-height:46px;font:inherit;font-size:16px}
+.hp-body{flex:1;overflow-y:auto;padding:16px;overscroll-behavior:contain}
+.hp-list{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
+.hp-item{display:block;width:100%;text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:13px 15px;font:inherit;font-size:16px;font-weight:500;cursor:pointer}
+.hp-item small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:4px;line-height:1.45}
+.hp-item mark,.hp mark{background:#ffe27a;color:#16262b;border-radius:3px;padding:0 1px}
+.hp-back{margin-bottom:10px}
+.hp{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 16px;line-height:1.55;font-size:16px;overflow-wrap:anywhere}
+.hp h2{font:700 22px/1.2 var(--display);margin:0 0 12px}
+.hp h3{font:700 17px/1.25 var(--display);margin:20px 0 6px}
+.hp p{margin:0 0 10px}.hp ol,.hp ul{margin:0 0 12px;padding-left:24px}.hp li{margin-bottom:5px}.hp a{color:var(--accent)}
+.hp .side{display:flex;gap:22px;align-items:flex-start}.hp .tx{flex:1;min-width:0}.hp .tx h3:first-child{margin-top:0}
+.hp .fg{width:240px;flex:none}.hp figure{margin:0 0 16px;max-width:340px}.hp img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px}
+.hp figcaption{font-size:13px;color:var(--muted);margin-top:4px}.hp .pair{display:flex;gap:16px;flex-wrap:wrap}.hp .pair figure{flex:1;min-width:220px}
+.hp table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:15px;overflow-wrap:break-word}.hp th{text-align:left;background:color-mix(in srgb,var(--accent) 14%,var(--surface));font-weight:600}.hp th,.hp td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.hp code{font:600 .95em var(--body);background:var(--bg);border-radius:4px;padding:1px 5px;white-space:nowrap}
+.hp .tip{background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-left:4px solid var(--accent);border-radius:6px;padding:10px 12px;margin:0 0 14px}.hp .tip>b:first-child{color:var(--accent);margin-right:4px}
+.hp .ann{position:relative}.hp .ann i{position:absolute;width:22px;height:22px;border-radius:50%;background:#c43d2b;color:#fff;font:600 13px/22px var(--body);text-align:center;transform:translate(-50%,0)}
+.hp-nav{display:flex;gap:8px;justify-content:space-between;margin-top:12px}
+@media (max-width:480px){.hp table{font-size:14px}.hp th,.hp td{padding:6px 5px}.hp code{white-space:normal}}
+@media (max-width:640px){.hp .side{flex-direction:column;gap:6px}.hp .fg{width:100%}}
+</style>
+<div class="hp-bg" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="hp-title">
+  <div class="hp-bar"><div class="hp-in">
+    <div class="hp-top"><h2 id="hp-title">Hilfe</h2><button class="hp-x" id="hp-close" type="button" aria-label="Hilfe schließen">×</button></div>
+    <input id="hp-q" type="search" placeholder="Suchen, z. B. Dauer oder Tag kopieren" aria-label="Hilfe durchsuchen" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+  </div></div>
+  <div class="hp-body" id="hp-body" tabindex="-1"><div class="hp-in" id="hp-view" aria-live="polite"></div></div>
+</div>
+
+<div class="pv-bg" id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pv-title">
+  <div class="pv-bar">
+    <h2 id="pv-title">PDF-Vorschau</h2>
+    <button class="btn primary" id="pv-mail" type="button">Teilen / E-Mail</button>
+    <button class="btn" id="pv-save" type="button" hidden>Speichern</button>
+    <button class="btn" id="pv-close" type="button">Schließen</button>
+  </div>
+  <div class="pv-pages" id="pv-pages"><p class="pv-msg">Vorschau wird erstellt …</p></div>
+  <div class="mailbox" id="mailbox" hidden>
+    <strong>Bericht per E-Mail senden</strong>
+    <p class="note" id="mb-why" hidden>Eine Mail-App übernimmt aus dieser App entweder die Empfänger oder den Anhang, nicht beides zugleich. Wähle einen der beiden Wege.</p>
+    <strong id="mb-a" hidden>Weg A · Empfänger sind eingetragen, PDF selbst anhängen</strong>
+    <ol>
+      <li>„PDF speichern“ tippen. Das PDF landet im Download-Ordner.</li>
+      <li>„E-Mail-App öffnen“: Empfänger, Betreff und Text sind eingetragen.</li>
+      <li>In der Mail über die Büroklammer das PDF aus „Downloads“ anhängen.</li>
+    </ol>
+    <div class="actions">
+      <button class="btn primary" id="mb-save" type="button">1. PDF speichern</button>
+      <a class="btn" id="mb-open" href="mailto:" style="text-decoration:none;display:inline-flex;align-items:center">2. E-Mail-App öffnen</a>
+      <button class="btn" id="mb-copy" type="button">Mail-Text kopieren</button>
+    </div>
+    <textarea id="mb-text" readonly hidden aria-label="Mail-Text" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font-size:14px"></textarea>
+    <p class="note" id="mb-note"></p>
+    <strong id="mb-b" hidden>Weg B · PDF hängt an, Empfänger selbst eintragen</strong>
+    <p class="note" id="mb-b-note" hidden></p>
+    <div class="actions" id="mb-b-act" hidden><button class="btn" id="mb-share" type="button">Teilen mit Anhang</button></div>
+    <p class="note"><button class="linkbtn" id="mb-drive" type="button">PDF zusätzlich in Drive ablegen</button> <a id="mb-drivelink" hidden target="_blank" rel="noopener">In Drive öffnen</a></p>
+  </div>
+</div>
+
+<style>
+.toast{z-index:30}
+.day h3>*{white-space:nowrap}
+@media (max-width:389px){.day h3{gap:6px;font-size:14px}.day h3 .d{font-size:13px}.day h3 .now{font-size:10px;padding:1px 5px;letter-spacing:.02em}}
+.day h3 .linkbtn{margin-left:auto;font:400 13px var(--body);padding:0 2px}
+.none .linkbtn{display:block;padding:6px 0 0}
+.gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--danger);border-left:2px dashed var(--danger);margin-left:14px;padding:1px 0 1px 10px}
+.gap .linkbtn{color:inherit;font-size:13px;padding:2px 0}
+.cd-date{margin:0;padding:12px 14px;border-radius:10px;background:var(--day);color:var(--day-ink);font:700 19px/1.3 var(--display)}
+.cd-date small{display:block;font:400 15px var(--body)}
+.cd-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#dlg .actions[hidden]{display:none}
+#dlg-body{display:flex;flex-direction:column;gap:12px}
+#dlg table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#dlg th,#dlg td{text-align:left;padding:6px 0;border-bottom:1px solid var(--line);font-weight:inherit}
+#dlg th{font-size:12px;color:var(--muted)}
+#dlg td .note{font-size:12px}
+#dlg .n{text-align:right;padding-left:10px;white-space:nowrap}
+</style>
+<div class="sheet-bg" id="dlg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h2 id="dlg-title"></h2>
+    <div id="dlg-body"></div>
+    <div class="actions"><button class="btn" id="dlg-close" type="button">Schließen</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toast-msg"></span>
+  <button id="toast-act" type="button" hidden></button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+'use strict';
+/* Ansicht „Desktopwebsite“ (bei faltbaren Handys und Tablets oft voreingestellt): Der Browser übergeht dann die
+   Viewport-Angabe, rechnet mit 980 px Breite und verkleinert alles. Hier wird das auf die echte Breite zurückgeholt:
+   Inhalt um uiZoom vergrößern und die Breiten-Regeln im CSS nach der echten Breite schalten. */
+let uiZoom = 1;
+const widthRules = [];
+for(const s of document.styleSheets){
+  let rules = []; try{ rules = s.cssRules; }catch(e){ continue; }
+  for(const r of rules){ const m = r.media && /max-width:\s*(\d+)px/.exec(r.media.mediaText); if(m) widthRules.push({rule:r, max:+m[1], text:r.media.mediaText}); }
+}
+function fitScreen(){
+  const layout = document.documentElement.clientWidth, real = Math.min(screen.width || Infinity, window.outerWidth || Infinity);
+  const shrunk = /Google/.test(navigator.vendor) && matchMedia('(pointer:coarse)').matches && real >= 200 && layout > real * 1.05;
+  const z = shrunk ? layout / real : 1;
+  if(Math.abs(z - uiZoom) < .005) return;
+  uiZoom = z;
+  document.body.style.zoom = z === 1 ? '' : z;
+  for(const w of widthRules) w.rule.media.mediaText = z === 1 ? w.text : real <= w.max ? 'all' : 'not all';
+}
+fitScreen();
+let KEY = 'wochenbericht.v2.local';
+const DAYS = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const AREA = {b:'Beruflich', p:'Privat'};
+const DEFAULT_CATS = {
+  b:['Büro','Kunden','Verwaltung','Besprechung','Fortbildung'],
+  p:['Familie','Sport','Haushalt','Freunde','Reise','Sonstiges']
+};
+const $ = id => document.getElementById(id);
+
+/* ---------- Datum ---------- */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d, 12); };
+const today = () => iso(new Date());
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const mondayOf = s => addDays(s, -((parse(s).getDay()+6)%7));
+function isoWeek(s){
+  const d = parse(s), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return {week: Math.ceil(((t - y0)/864e5 + 1)/7), year: t.getUTCFullYear()};
+}
+const fmtShort = s => { const d = parse(s); return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'; };
+const fmtLong = s => fmtShort(s) + parse(s).getFullYear();
+const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
+
+/* ---------- Dauer ---------- */
+/* Dauer in Minuten. Erlaubt: 1,5 · 1.5 · 1:30 · 1,5h · 90m · 90 Min. · 1h30 · 1 Std. 30 Min. */
+function parseDur(str){
+  const s = String(str).toLowerCase().replace(/\s+/g, '');
+  if(!s) return null;
+  const H = '(?:h|std\\.?|stunden?)', M = '(?:m|min\\.?|minuten?)', N = '(\\d{1,2}(?:[.,]\\d{1,2})?)';
+  const is = re => s.match(new RegExp('^' + re + '$'));
+  let m, v = NaN;
+  if(m = is('(\\d{1,2}):([0-5]\\d)' + H + '?')) v = +m[1] * 60 + +m[2];
+  else if(m = is(N + H + '?')) v = Math.round(parseFloat(m[1].replace(',', '.')) * 60);
+  else if(m = is('(\\d{1,4})' + M)) v = +m[1];
+  else if(m = is('(\\d{1,2})' + H + '([0-5]?\\d)' + M + '?')) v = +m[1] * 60 + +m[2];
+  return v > 0 && v <= 1440 ? v : NaN;
+}
+const fmtDur = min => min == null ? '' : Math.floor(min/60)+':'+pad(min%60)+' Std.';
+const durInput = min => min == null ? '' : Math.floor(min/60)+':'+pad(min%60);
+
+/* ---------- Speicher: Google Drive, lokal nur als Zwischenspeicher ---------- */
+const store = {entries:[], cats:{b:[...DEFAULT_CATS.b], p:[...DEFAULT_CATS.p]}, catsUpdated:0, deleted:{}, samplesDismissed:false,
+  profile:{}, profileUpdated:0,
+  dirty:false, lastFileId:null, lastSync:0};
+let storageOk = true;
+function cleanEntry(e){
+  if(!e || typeof e !== 'object' || !validDate(String(e.date||''))) return null;
+  const dur = Number.isFinite(e.dur) && e.dur > 0 ? Math.round(e.dur) : null;
+  const created = Number(e.created) || Date.now();
+  let text = String(e.text||'').slice(0,4000), time = validTime(e.time) ? e.time : null, mig = false;
+  if(!time){
+    const m = text.match(/^\s*(\d{1,2})(?:[:.](\d{2}))?\s*Uhr\s*[,:;\-–]?\s*/i);
+    if(m && +m[1] < 24 && (!m[2] || +m[2] < 60)){ time = pad(+m[1]) + ':' + (m[2] || '00'); text = text.slice(m[0].length); mig = true; }
+  }
+  const out = {id:String(e.id || uid()), date:e.date, time, area:e.area === 'p' ? 'p' : 'b',
+    cat:e.cat ? String(e.cat).slice(0,30) : null, text, dur, by:dur && time && e.by === 'end' ? 'end' : null, trip:typeof e.trip === 'boolean' ? e.trip : null, created, updated:Number(e.updated) || created};
+  if(mig) out._mig = true;
+  return out;
+}
+function validTime(t){ return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+const toMin = t => +t.slice(0,2) * 60 + +t.slice(3);
+const fromMin = m => pad(Math.floor((m % 1440) / 60)) + ':' + pad(m % 60);
+/* Vorlagen: eine pro Zeile, "Text | Bereich | Kategorie" (Bereich und Kategorie freiwillig) */
+const DEFAULT_TPL = [
+  'Fahrt zur Arbeit | Beruflich | Transit', 'Beginn der Arbeit | Beruflich', 'Fahrt nach Hause | Beruflich | Transit',
+  'Home-Office | Beruflich', 'Freizeit | Privat'];
+/* Frühere Voreinstellungen stehen hier nur als Prüfsumme. Wer sie benutzt hat und nie eigene gespeichert hat,
+   behält sie: Der Wortlaut kommt aus den eigenen Einträgen. */
+const OLD_WORDS = [[457221039, 6], [2903345368, 3]];
+const sum = t => { let h = 0x811c9dc5; for(let i = 0; i < t.length; i++) h = Math.imul(h ^ (t.charCodeAt(i) & 255), 0x01000193) >>> 0; return h; };
+let oldSeen = null, oldHit = [];
+function oldWords(){
+  if(oldSeen === store.entries && oldHit.n === store.entries.length) return oldHit;
+  oldSeen = store.entries; oldHit = OLD_WORDS.map(() => null); oldHit.n = store.entries.length;
+  for(const e of store.entries){
+    const w = (e.text || '').split(/[\s,.;:]+/).filter(Boolean);
+    OLD_WORDS.forEach(([h, n], k) => {
+      for(let i = 0; !oldHit[k] && i + n <= w.length; i++){ const t = w.slice(i, i + n).join(' '); if(sum(t.toLowerCase()) === h) oldHit[k] = t; }
+    });
+  }
+  return oldHit;
+}
+function defaultTpl(){
+  const [a, b] = oldWords();
+  return [...(a ? [a + ' | Privat | Transit'] : []), ...DEFAULT_TPL, ...(b ? [b + ' | Privat | Transit'] : [])].join('\n');
+}
+const profDefault = k => k === 'lastDur' ? '1:00' : k === 'lastKw' ? oldWords()[1] || '' : '';
+function templates(){
+  const P = store.profile || {};
+  return String(('tpl' in P ? P.tpl : defaultTpl()) || '').split('\n').map(l => {
+    const [t, a, c] = l.split('|').map(x => x.trim());
+    return t ? {text:t.slice(0,200), area:/^p/i.test(a || '') ? 'p' : /^b/i.test(a || '') ? 'b' : null, cat:(c || '').slice(0,30) || null} : null;
+  }).filter(Boolean).slice(0, 40);
+}
+/* Knopf im Bearbeiten-Modus: Text öffnet zum Ändern, nur das × löscht */
+function editChip(cls, name, on, edit, remove){
+  return el('span', {class:'chip del' + cls + (on ? ' on' : '')},
+    el('button', {type:'button', class:'lbl', 'aria-label':name + ' ändern', onclick:edit}, name),
+    el('button', {type:'button', class:'x', 'aria-label':name + ' löschen', onclick:remove}, el('span', {'aria-hidden':'true'}, '×')));
+}
+/* tplEd: Vorlage, die gerade geändert wird, samt der vorherigen Auswahl im Formular */
+let tplEd = null, catEd = null;
+function openTpl(t){
+  const keep = tplEd ? tplEd.keep : {area:draft.area, cat:draft.cat};
+  tplEd = {text:t.text, keep};
+  if(t.area) draft.area = t.area;
+  draft.cat = t.cat ? store.cats[draft.area].find(c => c.toLowerCase() === t.cat.toLowerCase()) || t.cat : null;
+  $('f-newtpl').value = t.text;
+  showTplRow();
+  renderTpl(); renderChips();
+}
+function showTplRow(){
+  $('newtpl-row').hidden = false;
+  $('btn-newtpl-ok').textContent = tplEd ? 'Übernehmen' : 'Hinzufügen';
+  $('btn-newtpl-no').hidden = !tplEd;
+  renderTplNote();
+  $('f-newtpl').focus();
+}
+function closeTpl(restore){
+  $('newtpl-row').hidden = true;
+  if(!tplEd) return;
+  if(restore !== false){ draft.area = tplEd.keep.area; draft.cat = tplEd.keep.cat; }
+  tplEd = null; $('f-newtpl').value = '';
+  renderTpl(); renderChips();
+}
+function openCat(cat){
+  catEd = cat;
+  $('f-newcat').value = cat;
+  showCatRow();
+  renderChips();
+}
+function showCatRow(){
+  $('newcat-row').hidden = false;
+  $('btn-newcat-ok').textContent = catEd ? 'Übernehmen' : 'Hinzufügen';
+  $('btn-newcat-no').hidden = !catEd;
+  $('f-newcat').focus();
+}
+function closeCat(){
+  $('newcat-row').hidden = true;
+  if(!catEd) return;
+  catEd = null; $('f-newcat').value = '';
+}
+function renderTpl(){
+  if(drag) return;
+  $('tpl-hint').hidden = !tplEdit;
+  const list = templates();
+  const box = $('tpl-chips');
+  box.replaceChildren(...list.map((t, i) => tplEdit
+    ? editChip(' tpl', t.text, tplEd && tplEd.text === t.text, () => openTpl(t), () => removeTpl(i))
+    : el('button', {type:'button', class:'chip tpl', onclick:() => applyTpl(t)}, t.text)));
+  if(!tplEdit) box.append(el('button', {type:'button', class:'chip ghost', id:'btn-newtpl', onclick:showTplRow}, '+ Neu'));
+  $('btn-tpl-edit').textContent = tplEdit ? 'Fertig' : 'Vorlagen bearbeiten';
+  $('btn-tpl-edit').hidden = !tplEdit && !list.length;
+}
+/* Neue Vorlage übernimmt Bereich und Kategorie, die im Formular gewählt sind */
+function renderTplNote(){
+  $('newtpl-note').textContent = 'Wird gespeichert unter: ' + AREA[draft.area] + (draft.cat ? ' · ' + draft.cat : '') + '. Oben Bereich oder Kategorie antippen, um das zu ändern.';
+}
+function setTemplates(list){
+  const clean = x => String(x || '').replace(/[|\n\r]+/g, '/').trim();
+  const tpl = list.map(t => clean(t.text) + ' | ' + (t.area ? AREA[t.area] : '') + (t.cat ? ' | ' + clean(t.cat) : '')).join('\n');
+  if(list.length > 40 || tpl.length > 3000){ toast('Mehr Vorlagen passen nicht. Bitte zuerst eine entfernen.'); return false; }
+  store.profile = {...store.profile, tpl, tplAt:Date.now()};
+  persist(); renderTpl();
+  return true;
+}
+function addTpl(){
+  const text = $('f-newtpl').value.replace(/\|/g, '/').trim(), list = templates();
+  if(!text) return;
+  const at = tplEd ? list.findIndex(t => t.text === tplEd.text) : -1;
+  if(list.some((t, i) => i !== at && t.text.toLowerCase() === text.toLowerCase())){ toast('Diese Vorlage gibt es schon.'); return; }
+  const next = {text, area:draft.area, cat:draft.cat}, was = !!tplEd;
+  if(at < 0) list.push(next); else list[at] = next;
+  if(!setTemplates(list)) return;
+  $('f-newtpl').value = ''; closeTpl();
+  toast(was ? 'Vorlage geändert.' : 'Vorlage gespeichert.');
+}
+function removeTpl(i){
+  const list = templates(), [gone] = list.splice(i, 1);
+  if(!gone || !setTemplates(list)) return;
+  if(tplEd && tplEd.text === gone.text) closeTpl();
+  toast('Vorlage entfernt.', 'Rückgängig', () => {
+    const l = templates();
+    if(!l.some(t => t.text === gone.text)) l.splice(Math.min(i, l.length), 0, gone);
+    setTemplates(l);
+  });
+}
+function applyTpl(t){
+  readFields();
+  const cur = draft.text.trim();
+  const isTpl = templates().some(x => x.text === cur);
+  draft.text = !cur || isTpl ? t.text : cur.replace(/[,\s]+$/, '') + ', ' + t.text;
+  if(t.area && t.area !== draft.area){ draft.area = t.area; draft.cat = null; }
+  if(t.cat){
+    const list = store.cats[draft.area];
+    const same = c => c.toLowerCase() === t.cat.toLowerCase();
+    if(!list.some(same)){ list.push(t.cat); store.catsUpdated = Date.now(); persist(); }
+    draft.cat = list.find(same);
+  }
+  fillFields(); renderChips();
+}
+/* Regel für den letzten Eintrag des Tages (Zahnrad) */
+function lastRule(){
+  const P = store.profile || {};
+  const kw = 'lastKw' in P ? String(P.lastKw || '').trim() : profDefault('lastKw');
+  let dur = 60;
+  if('lastDur' in P){ const d = parseDur(P.lastDur || ''); dur = Number.isFinite(d) && d > 0 ? d : null; }
+  return {kw, dur};
+}
+/* Einträge eines Tages sortieren und wirksame Dauer berechnen */
+function dayView(list){
+  const sorted = list.slice().sort((a,b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time && b.time ? toMin(a.time) - toMin(b.time) : 0) || a.created - b.created);
+  const timed = sorted.filter(e => e.time);
+  const rule = lastRule();
+  return sorted.map(e => {
+    let eff = e.dur || null, auto = false;
+    if(!e.dur && e.time){
+      const next = timed.find(x => toMin(x.time) > toMin(e.time));
+      if(next){ eff = toMin(next.time) - toMin(e.time); auto = true; }
+      else if(rule.kw && rule.dur && (e.text || '').toLowerCase().includes(rule.kw.toLowerCase())){ eff = rule.dur; auto = true; }
+    }
+    const end = e.time && eff ? fromMin(toMin(e.time) + eff) : null;
+    return {...e, eff, auto, end};
+  });
+}
+/* Nach dem Übernehmen alter Uhrzeiten: Dauer, die der Automatik entspricht, freigeben */
+function dropRedundantDurs(){
+  const mig = store.entries.filter(e => e._mig);
+  if(!mig.length) return;
+  store.dirty = true;
+  const byDay = {};
+  for(const e of store.entries) (byDay[e.date] = byDay[e.date] || []).push(e);
+  for(const e of mig){
+    if(e.dur){
+      const clone = byDay[e.date].map(x => x === e ? {...x, dur:null} : x);
+      const v = dayView(clone).find(x => x.id === e.id);
+      if(v && v.auto && v.eff === e.dur) e.dur = null;
+    }
+  }
+  for(const e of store.entries) delete e._mig;
+}
+function cleanDeleted(d){
+  const out = {};
+  if(d && typeof d === 'object') for(const k in d){ const t = Number(d[k]); if(t > 0) out[String(k)] = t; }
+  return out;
+}
+const PROF_KEYS = ['name','role','org','addr','phone','mail','rcpt','cc','bcc','lastKw','lastDur','tpl'];
+const FORM_KEYS = PROF_KEYS.filter(k => k !== 'tpl');
+function cleanProfile(p){
+  const out = {};
+  if(p && typeof p === 'object'){
+    for(const k of PROF_KEYS) if(p[k] != null) out[k] = String(p[k]).trim().slice(0, k === 'tpl' ? 3000 : ['addr','rcpt','cc','bcc'].includes(k) ? 300 : 160);
+    out.sign = !!p.sign;
+    if(Number(p.tplAt) > 0) out.tplAt = Number(p.tplAt);
+  }
+  return out;
+}
+function cleanCats(c){
+  const out = {};
+  for(const a of ['b','p']){
+    const list = Array.isArray(c && c[a]) ? c[a].map(x => String(x).trim().slice(0,30)).filter(Boolean) : DEFAULT_CATS[a];
+    out[a] = [...new Set(list)];
+  }
+  return out;
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return;
+    const o = JSON.parse(raw);
+    store.entries = (Array.isArray(o.entries) ? o.entries : []).map(cleanEntry).filter(Boolean);
+    store.cats = cleanCats(o.cats);
+    store.catsUpdated = Number(o.catsUpdated) || 0;
+    store.profile = cleanProfile(o.profile);
+    store.profileUpdated = Number(o.profileUpdated) || 0;
+    store.deleted = cleanDeleted(o.deleted);
+    store.samplesDismissed = !!o.samplesDismissed;
+    store.lastFileId = o.lastFileId || null;
+    store.lastSync = Number(o.lastSync) || 0;
+    store.dataFileId = o.dataFileId || null;
+    store.dataVersion = o.dataVersion || null;
+    /* Daten aus der ersten Version (ohne Drive) gelten als noch nicht gesichert */
+    store.dirty = o.v === 2 ? !!o.dirty : store.entries.length > 0;
+  }catch(e){ storageOk = false; }
+}
+function cache(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify({v:2, entries:store.entries, cats:store.cats, catsUpdated:store.catsUpdated, deleted:store.deleted,
+      profile:store.profile, profileUpdated:store.profileUpdated,
+      samplesDismissed:store.samplesDismissed, dirty:store.dirty, lastFileId:store.lastFileId, lastSync:store.lastSync, dataFileId:store.dataFileId, dataVersion:store.dataVersion}));
+    storageOk = true;
+  }catch(e){ storageOk = false; }
+}
+/* Jede inhaltliche Änderung: lokal merken und sofort nach Drive schreiben */
+function persist(){
+  store.dirty = true;
+  cache();
+  afterChange();
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+function samples(){
+  const m = mondayOf(today());
+  return [
+    {id:'s1', date:m, area:'b', cat:'Besprechung', text:'Teambesprechung und Wochenplanung', time:'08:00', dur:null, created:1, sample:true},
+    {id:'s2', date:m, area:'p', cat:'Sport', text:'Laufrunde am Abend', time:'18:30', dur:45, created:2, sample:true},
+    {id:'s3', date:addDays(m,1), area:'b', cat:'Büro', text:'Angebote vergleichen', time:'09:00', dur:60, created:3, sample:true},
+    {id:'s4', date:addDays(m,2), area:'b', cat:'Kunden', text:'Telefonat mit einem Kunden', time:'14:00', dur:75, created:4, sample:true},
+    {id:'s5', date:addDays(m,3), area:'p', cat:'Familie', text:'Gemeinsames Abendessen', dur:null, created:5, sample:true}
+  ];
+}
+const showingSamples = () => store.entries.length === 0 && !store.samplesDismissed;
+const allEntries = () => showingSamples() ? samples() : store.entries;
+
+/* ---------- Zustand der Ansicht ---------- */
+let weekStart = mondayOf(today());
+let filter = 'all';
+let draft = {date:today(), time:'', area:'b', cat:null, text:'', dur:'', editId:null};
+let catEdit = false, tplEdit = false;
+
+/* ---------- Sortieren: lange drücken, ziehen, loslassen ---------- */
+let drag = null;
+/* items() liefert die Namen in Anzeigereihenfolge, save(namen) speichert die neue Reihenfolge */
+function sortable(box, items, save){
+  let press = null, dropped = 0;
+  const chips = () => [...box.children].filter(c => !c.classList.contains('ghost'));
+  const lift = () => {
+    clearTimeout(press.timer);
+    const i = chips().indexOf(press.chip);
+    if(i < 0){ press = null; return; }
+    const r = press.chip.getBoundingClientRect(), names = items();
+    chips().forEach((c, k) => { c._name = names[k]; });
+    drag = {chip:press.chip, names, dx:press.x - r.left, dy:press.y - r.top, last:null};
+    drag.chip.classList.add('lift');
+    try{ navigator.vibrate && navigator.vibrate(15); }catch(e){}
+  };
+  const place = () => {
+    const c = drag.chip;
+    c.style.transform = 'none';
+    const r = c.getBoundingClientRect();
+    c.style.transform = 'translate(' + (press.x - drag.dx - r.left) / uiZoom + 'px,' + (press.y - drag.dy - r.top) / uiZoom + 'px)';
+  };
+  const moveTo = target => {
+    const list = chips(), from = list.indexOf(drag.chip), to = target.classList.contains('ghost') ? list.length - 1 : list.indexOf(target);
+    if(from === to) return;
+    const others = list.filter(c => c !== drag.chip), old = new Map(others.map(c => [c, [c.offsetLeft, c.offsetTop]]));
+    /* Der gehaltene Knopf bleibt im Dokument an seinem Platz, die anderen wandern um ihn herum */
+    if(to > from) for(let k = from + 1; k <= to; k++) box.insertBefore(list[k], drag.chip);
+    else { const ref = drag.chip.nextSibling; for(let k = to; k < from; k++) box.insertBefore(list[k], ref); }
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches) for(const c of others){
+      const [x, y] = old.get(c), mx = x - c.offsetLeft, my = y - c.offsetTop;
+      if((mx || my) && c.animate) c.animate([{transform:'translate(' + mx + 'px,' + my + 'px)'}, {transform:'none'}], {duration:160, easing:'ease-out'});
+    }
+  };
+  const move = ev => {
+    if(!press || ev.pointerId !== press.id) return;
+    const far = Math.hypot(ev.clientX - press.sx, ev.clientY - press.sy);
+    press.x = ev.clientX; press.y = ev.clientY;
+    if(!drag){
+      if(ev.pointerType === 'mouse' ? far > 6 : far > 10 * uiZoom){ if(ev.pointerType === 'mouse') lift(); else return end(ev); }
+      if(!drag) return;
+    }
+    const b = box.getBoundingClientRect(), x = (press.x - b.left) / uiZoom + box.offsetLeft, y = (press.y - b.top) / uiZoom + box.offsetTop;
+    const over = [...box.children].find(c => c !== drag.chip && x >= c.offsetLeft && x <= c.offsetLeft + c.offsetWidth && y >= c.offsetTop && y <= c.offsetTop + c.offsetHeight) || null;
+    if(over && over !== drag.last) moveTo(over);
+    drag.last = over;
+    place();
+  };
+  const end = ev => {
+    if(!press || (ev && ev.pointerId !== press.id)) return;
+    clearTimeout(press.timer); press = null;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    if(!drag) return;
+    const d = drag, order = chips().map(c => c._name);
+    d.chip.classList.remove('lift'); d.chip.style.transform = '';
+    drag = null; dropped = Date.now();
+    if(ev && ev.type === 'pointerup' && order.join('\n') !== d.names.join('\n')){
+      /* Was während des Ziehens von einem anderen Gerät dazukam, bleibt am Ende stehen */
+      const now = items();
+      save([...order.filter(n => now.includes(n)), ...now.filter(n => !order.includes(n))]);
+    }
+    renderTpl(); renderChips();
+  };
+  box.addEventListener('pointerdown', ev => {
+    const chip = ev.target.closest('.chip');
+    if(press || drag || !ev.isPrimary || ev.button || !chip || chip.classList.contains('ghost')) return;
+    press = {chip, id:ev.pointerId, sx:ev.clientX, sy:ev.clientY, x:ev.clientX, y:ev.clientY, timer:0};
+    press.timer = setTimeout(() => { if(press && !drag) lift(); }, 400);
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+  box.addEventListener('touchmove', ev => { if(drag && ev.cancelable) ev.preventDefault(); }, {passive:false});
+  box.addEventListener('contextmenu', ev => { if(press || drag || Date.now() - dropped < 400) ev.preventDefault(); });
+  box.addEventListener('click', ev => { if(Date.now() - dropped < 400){ ev.stopPropagation(); ev.preventDefault(); } }, true);
+}
+
+/* Fahrt: von Hand gesetzt, sonst an Kategorie „Transit“ oder Text „Fahrt …“ erkannt */
+const autoTrip = e => /^(transit|fahrt)/i.test(e.cat || '') || /^\s*fahrt/i.test(e.text || '');
+const isTrip = e => typeof e.trip === 'boolean' ? e.trip : autoTrip(e);
+const formTrip = () => isTrip({trip:draft.trip, cat:draft.cat, text:$('f-text').value});
+function renderTrip(){ $('btn-trip').setAttribute('aria-pressed', String(formTrip())); }
+function weekData(){
+  const end = addDays(weekStart, 6);
+  const all = allEntries();
+  const days = DAYS.map((name,i) => {
+    const date = addDays(weekStart, i);
+    const v = dayView(all.filter(e => e.date === date));
+    return {name, date, entries: v.filter(e => filter === 'all' || (filter === 'f' ? isTrip(e) : e.area === filter))};
+  });
+  const inWeek = days.flatMap(d => d.entries);
+  const {week, year} = isoWeek(weekStart);
+  return {week, year, start:weekStart, end, days, total:inWeek.length, minutes:inWeek.reduce((s,e) => s + (e.eff||0), 0),
+    filterLabel: filter === 'all' ? 'Beruflich und privat' : filter === 'f' ? 'Nur Fahrten' : AREA[filter], sample:showingSamples()};
+}
+
+/* ---------- DOM-Helfer ---------- */
+function el(tag, props, ...kids){
+  const n = document.createElement(tag);
+  if(props) for(const k in props){
+    const v = props[k];
+    if(v == null || v === false) continue;
+    if(k === 'class') n.className = v;
+    else if(k === 'text') n.textContent = v;
+    else if(k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for(const c of kids.flat()) if(c != null) n.append(c);
+  return n;
+}
+let toastTimer = 0;
+function toast(msg, actLabel, act){
+  $('toast-msg').textContent = msg;
+  const b = $('toast-act');
+  b.hidden = !actLabel;
+  b.textContent = actLabel || '';
+  b.onclick = act ? () => { hideToast(); act(); } : null;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, actLabel ? 7000 : 3500);
+}
+function hideToast(){ $('toast').hidden = true; }
+
+/* ---------- Darstellung ---------- */
+function renderWeek(){
+  const w = weekData();
+  $('kw').textContent = 'KW ' + w.week + ' · ' + w.year;
+  $('range').textContent = fmtShort(w.start) + ' – ' + fmtLong(w.end);
+  $('btn-today').disabled = weekStart === mondayOf(today());
+}
+function renderChips(){
+  if(drag) return;
+  $('cat-hint').hidden = !catEdit;
+  renderTrip(); renderTplNote();
+  const form = $('form');
+  form.dataset.area = draft.area;
+  for(const b of $('seg-area').children) b.setAttribute('aria-pressed', String(b.dataset.area === draft.area));
+  const box = $('chips');
+  box.replaceChildren();
+  for(const cat of store.cats[draft.area]){
+    if(catEdit){
+      box.append(editChip('', cat, catEd === cat, () => openCat(cat), () => removeCat(cat)));
+    }else{
+      box.append(el('button', {type:'button', class:'chip', 'aria-pressed':String(draft.cat === cat),
+        onclick:() => { draft.cat = draft.cat === cat ? null : cat; renderChips(); }}, cat));
+    }
+  }
+  if(!catEdit) box.append(el('button', {type:'button', class:'chip ghost', onclick:showCatRow}, '+ Neu'));
+  $('btn-cat-edit').textContent = catEdit ? 'Fertig' : 'Kategorien bearbeiten';
+  $('form-title').textContent = draft.editId ? 'Eintrag ändern' : 'Neue Tätigkeit';
+  $('btn-save').textContent = draft.editId ? 'Änderung speichern' : 'Eintrag speichern';
+  $('btn-cancel').hidden = !draft.editId;
+}
+function renderSave(){ $('btn-save').disabled = !$('f-text').value.trim(); }
+/* Ende und Dauer: Das zuerst ausgefüllte Feld gilt, das andere ist gesperrt und zeigt den errechneten Wert */
+let durMode = '';
+function endSpan(){
+  const t = $('f-time').value, e = $('f-end').value;
+  if(!validTime(t) || !validTime(e) || t === e) return null;
+  return (toMin(e) - toMin(t) + 1440) % 1440;
+}
+function renderEnd(){
+  const t = $('f-time').value, E = $('f-end'), D = $('f-dur');
+  let next = false;
+  if(durMode === 'end'){
+    const v = endSpan();
+    D.value = v ? durInput(v) : '';
+    next = !!v && toMin(E.value) < toMin(t);
+  }else if(durMode === 'dur'){
+    const v = parseDur(D.value), ok = validTime(t) && v > 0;
+    E.value = ok ? fromMin(toMin(t) + v) : '';
+    next = ok && toMin(t) + v >= 1440;
+  }
+  D.disabled = durMode === 'end'; E.disabled = durMode === 'dur';
+  $('end-note').hidden = !next;
+  $('end-note').textContent = next ? 'Das Ende liegt am Folgetag.' : '';
+}
+function setDurMode(mode){
+  /* Beim Leeren des führenden Feldes auch den errechneten Wert entfernen */
+  if(!mode && durMode === 'end') $('f-dur').value = '';
+  if(!mode && durMode === 'dur') $('f-end').value = '';
+  durMode = mode;
+  renderEnd();
+}
+function fillFields(){
+  $('f-date').value = draft.date;
+  $('f-time').value = draft.time || '';
+  $('f-text').value = draft.text;
+  $('f-end').value = draft.end || '';
+  $('f-dur').value = draft.end ? '' : draft.dur;
+  durMode = draft.end ? 'end' : draft.dur ? 'dur' : '';
+  renderEnd();
+  renderSave();
+}
+function readFields(){
+  draft.date = $('f-date').value;
+  draft.time = $('f-time').value;
+  draft.text = $('f-text').value;
+  draft.end = durMode === 'end' ? $('f-end').value : '';
+  draft.dur = durMode === 'end' ? '' : $('f-dur').value;
+}
+/* Arbeits- und Fahrzeit der Woche: nur Anzeige in der App, nie in PDF oder Text-Bericht */
+/* ---------- Lücken, Tag kopieren, Monatsübersicht, Excel ---------- */
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const hm = m => Math.floor(m / 60) + ':' + pad(m % 60);
+const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
+const entriesOn = date => store.entries.filter(e => e.date === date);
+const monthDates = ym => { const [y, m] = ym.split('-').map(Number); return [...Array(new Date(y, m, 0).getDate())].map((_, i) => ym + '-' + pad(i + 1)); };
+function openDlg(title, ...nodes){ $('dlg-title').textContent = title; $('dlg-body').replaceChildren(...nodes.filter(Boolean)); $('dlg-close').parentElement.hidden = false; $('dlg').hidden = false; $('dlg-close').focus(); }
+function closeDlg(){ $('dlg').hidden = true; }
+/* Prüft den Tagesverlauf: v = alle Einträge eines Tages aus dayView */
+function dayGaps(v, date){
+  const out = [], timed = v.filter(e => e.time);
+  timed.forEach((e, i) => {
+    const next = timed[i + 1];
+    if(!e.eff){ if(next || date < today()) out.push({id:e.id, kind:'open', text:'Ohne Dauer'}); return; }
+    if(!next) return;
+    const end = toMin(e.time) + e.eff, d = toMin(next.time) - end;
+    if(d > 0) out.push({id:e.id, kind:'gap', text:'Lücke ' + fromMin(end) + '–' + next.time + ' (' + fmtDur(d) + ')'});
+    if(d < 0) out.push({id:e.id, kind:'over', text:'Überschneidung mit dem nächsten Eintrag (' + fmtDur(-d) + ')'});
+  });
+  for(const e of v) if(!e.time) out.push({id:e.id, kind:'notime', text:'Ohne Uhrzeit'});
+  return out;
+}
+function weekHints(){
+  if(showingSamples()) return '';
+  const c = {gap:0, over:0, open:0, notime:0}, empty = [], t = today(), p = [];
+  for(let i = 0; i < 7; i++){
+    const date = addDays(weekStart, i), v = dayView(entriesOn(date));
+    if(!v.length){ if(i < 5 && date < t) empty.push(DAYS[i]); continue; }
+    for(const g of dayGaps(v, date)) c[g.kind]++;
+  }
+  const add = (n, one, many) => { if(n) p.push(n === 1 ? one : n + ' ' + many); };
+  add(c.gap, '1 Lücke', 'Lücken'); add(c.over, '1 Überschneidung', 'Überschneidungen');
+  add(c.open, '1 Eintrag ohne Dauer', 'Einträge ohne Dauer'); add(c.notime, '1 Eintrag ohne Uhrzeit', 'Einträge ohne Uhrzeit');
+  if(empty.length && empty.length < 5) p.push(empty.join(', ') + ' ohne Einträge');
+  return p.join(' · ');
+}
+function autoDur(id){
+  const e = store.entries.find(x => x.id === id);
+  if(!e) return;
+  const old = e.dur;
+  e.dur = null; e.updated = Date.now(); persist(); renderList();
+  toast('Dauer läuft jetzt bis zum nächsten Eintrag.', 'Rückgängig', () => {
+    const x = store.entries.find(y => y.id === id);
+    if(x){ x.dur = old; x.updated = Date.now(); persist(); renderList(); }
+  });
+}
+function gapNode(g, e){
+  const fix = g.kind === 'gap' || g.kind === 'over';
+  return el('li', {class:'gap'}, el('span', {text:g.text}),
+    fix && !e.dur ? null : el('button', {type:'button', class:'linkbtn', onclick:() => fix ? autoDur(e.id) : startEdit(e.id)}, g.kind === 'gap' ? 'Lücke schließen' : g.kind === 'over' ? 'Dauer anpassen' : 'Bearbeiten'));
+}
+function copyDay(from, to){
+  const src = dayView(entriesOn(from)), now = Date.now(), ids = [];
+  if(!src.length) return;
+  src.forEach((e, i) => { const id = uid() + i; ids.push(id); store.entries.push({id, date:to, time:e.time, area:e.area, cat:e.cat, text:e.text, dur:e.dur, by:e.by || null, trip:e.trip, created:now + i, updated:now}); });
+  store.samplesDismissed = true;
+  persist(); weekStart = mondayOf(to); listGoal = to; renderAll();
+  toast((ids.length === 1 ? '1 Eintrag' : ids.length + ' Einträge') + ' nach ' + dayName(to) + ' ' + fmtShort(to) + ' kopiert.', 'Rückgängig', () => {
+    store.entries = store.entries.filter(e => !ids.includes(e.id));
+    for(const id of ids) store.deleted[id] = Date.now();
+    persist(); renderAll();
+  });
+}
+function openCopy(from){
+  const t = today(), n = entriesOn(from).length;
+  const inp = el('input', {type:'date', id:'cp-date', value:from !== t && !entriesOn(t).length ? t : addDays(from, 1)}), note = el('p', {class:'note'});
+  const upd = () => { const k = validDate(inp.value) ? entriesOn(inp.value).length : 0; note.textContent = k ? 'Am Zieltag ' + (k === 1 ? 'steht schon 1 Eintrag' : 'stehen schon ' + k + ' Einträge') + '. Die kopierten kommen dazu.' : ''; };
+  inp.oninput = upd; upd();
+  openDlg(dayName(from) + ' ' + fmtShort(from) + ' kopieren', el('div', {class:'field'}, el('label', {for:'cp-date', text:'Kopieren nach'}), inp), note,
+    el('button', {type:'button', class:'btn primary', onclick:() => {
+      if(!validDate(inp.value) || inp.value === from){ note.textContent = 'Bitte einen anderen Tag wählen.'; return; }
+      closeDlg(); copyDay(from, inp.value);
+    }}, (n === 1 ? '1 Eintrag' : n + ' Einträge') + ' kopieren'));
+}
+function monthData(ym){
+  const dates = monthDates(ym), weeks = [], t = workStats(dates), d = s => s ? hm(s) : '–';
+  for(const x of dates){ const k = mondayOf(x); let w = weeks.find(y => y.k === k); if(!w) weeks.push(w = {k, dates:[]}); w.dates.push(x); }
+  const row = (label, s) => [label, String(s.days), d(s.work), d(s.trip), d(s.priv)];
+  const rows = weeks.map(w => row('KW ' + isoWeek(w.k).week + ' · ' + fmtShort(w.dates[0]).slice(0, 3) + '–' + fmtShort(w.dates.at(-1)), workStats(w.dates)));
+  rows.push(row('Summe', t), ['Ø pro Arbeitstag', '', t.days ? d(Math.round(t.work / t.days)) : '–', t.days ? d(Math.round(t.trip / t.days)) : '–', '']);
+  return {ym, dates, name:MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4), head:['Woche','Tage','Arbeit','Fahrt ber.','Fahrt priv.'], rows};
+}
+function openMonth(ym){
+  const m = monthData(ym || addDays(weekStart, 3).slice(0, 7)), n = m.rows.length;
+  const go = k => { const x = new Date(+m.ym.slice(0, 4), +m.ym.slice(5) - 1 + k, 1); openMonth(x.getFullYear() + '-' + pad(x.getMonth() + 1)); };
+  const tr = (cells, tag, bold) => el('tr', bold ? {style:'font-weight:600'} : null, cells.map((c, i) => i ? el(tag, {class:'n', text:c}) : el(tag, null, c.split(' · ')[0], c.includes(' · ') ? el('div', {class:'note', text:c.split(' · ')[1]}) : null)));
+  openDlg('Monatsübersicht',
+    el('div', {class:'week'}, el('button', {type:'button', class:'nav', 'aria-label':'Vorheriger Monat', onclick:() => go(-1)}, '‹'),
+      el('div', {class:'label'}, el('div', {class:'kw', text:m.name})), el('button', {type:'button', class:'nav', 'aria-label':'Nächster Monat', onclick:() => go(1)}, '›')),
+    el('div', {style:'overflow-x:auto'}, el('table', null, tr(m.head, 'th'), m.rows.map((r, i) => tr(r, 'td', i >= n - 2)))),
+    el('p', {class:'note', text:'Stunden:Minuten. Arbeitszeit ohne Fahrten. Als Arbeitstag zählt jeder Tag mit beruflichen Zeiten.'}),
+    el('div', {class:'actions'}, el('button', {type:'button', class:'btn primary', onclick:() => monthPdf(m)}, 'Als PDF speichern'),
+      el('button', {type:'button', class:'btn', onclick:() => exportXlsx(m.dates[0], m.dates.at(-1))}, 'Als Excel speichern')));
+}
+function monthPdf(m){
+  if(!downloads) return toast('Speichern ist in dieser Ansicht nicht möglich.');
+  if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
+  const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), P = store.profile || {}, n = m.rows.length;
+  let y = 46;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(22, 38, 43); doc.text(pdfSafe('Monatsübersicht ' + m.name), 18, 24);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(92, 111, 117);
+  doc.text(pdfSafe([P.name, P.org].filter(Boolean).join('  |  ') || 'Wochenbericht'), 18, 31);
+  const line = (cells, bold) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(22, 38, 43);
+    cells.forEach((c, i) => doc.text(pdfSafe(c), [18, 92, 120, 158, 192][i], y, i ? {align:'right'} : undefined));
+    doc.setDrawColor(213, 220, 222); doc.setLineWidth(0.3); doc.line(18, y + 2.8, 192, y + 2.8); y += 8.5;
+  };
+  line(['Woche','Arbeitstage','Arbeitszeit','Fahrzeit beruflich','Fahrzeit privat'], true);
+  m.rows.forEach((r, i) => line(r, i >= n - 2));
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(92, 111, 117);
+  doc.text(pdfSafe('Zeiten in Stunden:Minuten. Arbeitszeit ohne Fahrten. Als Arbeitstag zählt jeder Tag mit beruflichen Zeiten. Erstellt am ' + fmtLong(today()) + '.'), 18, y + 3);
+  downloads.save({filename:'Monatsuebersicht_' + m.ym + '.pdf', data:doc.output('blob')}).then(() => toast('PDF gespeichert.'), saveError);
+}
+function loadXlsx(){
+  return window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = () => ok(window.XLSX); s.onerror = () => { s.remove(); no(); };
+    document.head.append(s);
+  });
+}
+async function exportXlsx(from, to){
+  if(!downloads) return toast('Speichern ist in dieser Ansicht nicht möglich.');
+  const dates = [...new Set(store.entries.map(e => e.date))].filter(d => d >= from && d <= to).sort();
+  if(!dates.length) return toast('In diesem Zeitraum gibt es keine Einträge.');
+  let X;
+  try{ X = await loadXlsx(); }catch(e){ return toast('Excel-Baustein nicht geladen. Bitte mit Internet noch einmal versuchen.'); }
+  const D = s => ({t:'n', v:Math.round((parse(s) - new Date(1899, 11, 30, 12)) / 864e5), z:'dd.mm.yyyy'});
+  const T = (m, z) => m == null ? null : {t:'n', v:m / 1440, z:z || '[h]:mm'};
+  const a = [['Datum','Wochentag','KW','Beginn','Ende','Dauer','Stunden','Bereich','Fahrt','Kategorie','Tätigkeit']];
+  const b = [['Datum','Wochentag','Arbeitszeit','Fahrzeit beruflich','Fahrzeit privat','Einträge']], sum = {work:0, trip:0, priv:0, n:0};
+  for(const d of dates){
+    const v = dayView(entriesOn(d)), s = workStats([d]);
+    for(const e of v) a.push([D(d), dayName(d), isoWeek(d).week, e.time ? T(toMin(e.time), 'hh:mm') : null, e.end ? T(toMin(e.end), 'hh:mm') : null, e.eff ? T(e.eff) : null,
+      e.eff ? {t:'n', v:Math.round(e.eff / 0.6) / 100, z:'0.00'} : null, AREA[e.area], isTrip(e) ? 'ja' : 'nein', e.cat || null, e.text]);
+    b.push([D(d), dayName(d), T(s.work), T(s.trip), T(s.priv), v.length]);
+    sum.work += s.work; sum.trip += s.trip; sum.priv += s.priv; sum.n += v.length;
+  }
+  const n = b.length, S = (c, v) => ({...T(v), f:'SUM(' + c + '2:' + c + n + ')'});
+  b.push(['Summe', null, S('C', sum.work), S('D', sum.trip), S('E', sum.priv), {t:'n', v:sum.n, f:'SUM(F2:F' + n + ')'}]);
+  const wb = X.utils.book_new(), s1 = X.utils.aoa_to_sheet(a), s2 = X.utils.aoa_to_sheet(b);
+  s1['!cols'] = [11, 12, 5, 8, 8, 8, 9, 10, 6, 16, 60].map(w => ({wch:w})); s2['!cols'] = [11, 12, 12, 18, 14, 9].map(w => ({wch:w}));
+  X.utils.book_append_sheet(wb, s1, 'Einträge'); X.utils.book_append_sheet(wb, s2, 'Tage');
+  const blob = new Blob([X.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  downloads.save({filename:'Wochenbericht_' + dates[0] + '_bis_' + dates.at(-1) + '.xlsx', data:blob}).then(() => toast('Excel-Datei gespeichert.'), saveError);
+}
+function openXlsx(){
+  const a = el('input', {type:'date', id:'x-from', value:weekStart}), b = el('input', {type:'date', id:'x-to', value:addDays(weekStart, 6)}), note = el('p', {class:'note'});
+  const md = monthDates(addDays(weekStart, 3).slice(0, 7)), all = store.entries.map(e => e.date).sort();
+  const quick = (label, f, t) => el('button', {type:'button', class:'chip', onclick:() => { a.value = f; b.value = t; note.textContent = ''; }}, label);
+  openDlg('Excel-Export',
+    el('div', {class:'chips'}, quick('Diese Woche', weekStart, addDays(weekStart, 6)), quick(MONTHS[+md[0].slice(5, 7) - 1], md[0], md.at(-1)), all.length ? quick('Alles', all[0], all.at(-1)) : null),
+    el('div', {class:'row'}, el('div', {class:'field'}, el('label', {for:'x-from', text:'Von'}), a), el('div', {class:'field'}, el('label', {for:'x-to', text:'Bis'}), b)),
+    note,
+    el('button', {type:'button', class:'btn primary', onclick:() => {
+      if(!validDate(a.value) || !validDate(b.value) || a.value > b.value){ note.textContent = 'Bitte einen gültigen Zeitraum wählen.'; return; }
+      exportXlsx(a.value, b.value);
+    }}, 'Excel-Datei speichern'),
+    el('p', {class:'note', text:'Enthält alle Einträge des Zeitraums, beruflich und privat, dazu ein Blatt mit den Summen pro Tag.'}));
+}
+function workStats(dates = [...Array(7)].map((_, i) => addDays(weekStart, i))){
+  const sum = l => l.reduce((s,e) => s + (e.eff || 0), 0);
+  const w = {days:0, work:0, trip:0, priv:0, open:0};
+  for(const date of dates){
+    const v = dayView(store.entries.filter(e => e.date === date));
+    const b = v.filter(e => e.area === 'b');
+    w.priv += sum(v.filter(e => e.area === 'p' && isTrip(e)));
+    w.open += b.filter(e => !e.eff).length;
+    if(!sum(b)) continue;
+    w.days++; w.work += sum(b.filter(e => !isTrip(e))); w.trip += sum(b.filter(isTrip));
+  }
+  return w;
+}
+function renderWork(){
+  const w = workStats(), box = $('work');
+  box.hidden = !w.days && !w.priv && !w.open;
+  const row = (label, m, avg) => el('tr', null, el('td', {text:label}), el('td', {class:'n', text:m ? fmtDur(m) : '–'}), el('td', {class:'n', text:avg && m ? fmtDur(Math.round(m / w.days)) : '–'}));
+  box.replaceChildren(el('table', null,
+    el('tr', null, el('th', {text:w.days === 1 ? '1 Arbeitstag' : w.days + ' Arbeitstage'}), el('th', {class:'n', text:'Woche'}), el('th', {class:'n', text:'Ø pro Tag'})),
+    row('Arbeitszeit', w.work, true), row('Fahrzeit beruflich', w.trip, true), row('Fahrzeit privat', w.priv, false)),
+    el('div', {class:'note', text:(w.open ? (w.open === 1 ? '1 beruflicher Eintrag' : w.open + ' berufliche Einträge') + ' ohne Dauer, nicht mitgezählt. ' : '') + 'Nur für Dich, nicht im Bericht.'}));
+}
+/* Fensterhöhe so wählen, dass Filter, Summen und Tage zusammen auf den Bildschirm passen */
+function fitList(){
+  const l = $('list'), top = (l.getBoundingClientRect().top - l.parentElement.getBoundingClientRect().top) / uiZoom;
+  l.style.maxHeight = Math.max(260, Math.floor(document.documentElement.clientHeight / uiZoom - top - 24)) + 'px';
+}
+let listView = '', listGoal = null;
+function placeList(keep){
+  fitList();
+  const l = $('list'), view = weekStart + filter;
+  const goal = listGoal || (view !== listView && weekStart === mondayOf(today()) ? today() : null);
+  const day = goal && l.querySelector('[data-date="' + goal + '"]');
+  l.scrollTop = day ? day.offsetTop : view === listView ? keep : 0;
+  listView = view; listGoal = null;
+}
+function renderList(){
+  const keep = $('list').scrollTop;
+  renderWork();
+  const w = weekData();
+  for(const b of $('seg-filter').children) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+  $('count').textContent = (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.minutes ? ' · ' + fmtDur(w.minutes) : '');
+  $('sample-banner').hidden = !w.sample;
+  const t = today();
+  const list = $('list');
+  list.replaceChildren();
+  for(const d of w.days){
+    const real = !w.sample, has = real && entriesOn(d.date).length > 0;
+    const head = el('h3', null, d.name, el('span', {class:'d', text:fmtShort(d.date) + d.date.slice(0, 4)}), d.date === t ? el('span', {class:'now', text:'Heute'}) : null,
+      has ? el('button', {type:'button', class:'linkbtn', onclick:() => openCopy(d.date)}, 'Tag kopieren') : null);
+    const G = real && filter === 'all' ? dayGaps(d.entries, d.date) : [];
+    const prev = real && !has ? store.entries.map(e => e.date).filter(x => x < d.date).sort().pop() : null;
+    const body = d.entries.length
+      ? el('ul', {class:'entries'}, d.entries.flatMap(e => [entryNode(e), ...G.filter(g => g.id === e.id).map(g => gapNode(g, e))]))
+      : el('div', {class:'none'}, 'Keine Einträge', prev ? el('button', {type:'button', class:'linkbtn', onclick:() => copyDay(prev, d.date)}, 'Von ' + dayName(prev) + ' ' + fmtShort(prev) + ' übernehmen') : null);
+    list.append(el('div', {class:'day', 'data-date':d.date}, head, body));
+  }
+  const hint = weekHints();
+  $('hints').hidden = !hint; $('hints').textContent = 'Bitte prüfen: ' + hint;
+  $('out-scope').textContent = 'KW ' + w.week + ' · ' + w.filterLabel + ' · ' + (w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.sample ? ' (Beispieldaten)' : '') + (hint ? ' · Bitte prüfen: ' + hint : '');
+  $('report-text').hidden = true;
+  placeList(keep);
+}
+function entryNode(e){
+  const meta = el('div', {class:'meta'},
+    el('span', {class:'pill', text: e.cat ? AREA[e.area] + ' · ' + e.cat : AREA[e.area]}),
+    e.eff ? el('span', {class:'dur' + (e.auto ? ' auto' : ''), text:fmtDur(e.eff)}) : null,
+    isTrip(e) && !/^(transit|fahrt)/i.test(e.cat || '') ? el('span', {class:'tag', text:'Fahrt'}) : null,
+    e.sample ? el('span', {class:'tag', text:'Beispiel'}) : null,
+    e.sample ? null : el('span', {class:'acts'},
+      el('button', {type:'button', onclick:() => startEdit(e.id)}, 'Bearbeiten'),
+      el('button', {type:'button', onclick:() => removeEntry(e.id)}, 'Löschen'))
+  );
+  const tm = e.time ? el('span', {class:'tm', text: e.end ? e.time + '–' + e.end : e.time}) : null;
+  return el('li', {class:'entry', 'data-area':e.area}, (e.text || tm) ? el('p', {class:'txt'}, tm, e.text || '') : null, meta);
+}
+function renderStoreNote(){
+  const d = $('drive-detail');
+  const parts = [];
+  if(store.lastSync) parts.push('Letzter Abgleich: ' + fmtStamp(store.lastSync) + ' Uhr.');
+  if(store.dirty) parts.push('Es gibt Änderungen, die noch nicht in Drive liegen.');
+  if(!storageOk) parts.push('Dieser Browser hält keinen Zwischenspeicher; bitte die Drive-Sicherung abwarten, bevor Du die Seite schließt.');
+  d.textContent = parts.join(' ');
+  d.classList.toggle('warn', store.dirty && syncState === 'err');
+}
+const fmtStamp = ms => { const d = new Date(ms); return fmtShort(iso(d)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+function renderAll(){ renderWeek(); renderTpl(); renderChips(); renderList(); renderStoreNote(); }
+
+/* ---------- Aktionen ---------- */
+function formError(msg){ const e = $('form-err'); e.textContent = msg || ''; e.hidden = !msg; }
+/* Neuer Eintrag mit anderem Datum als heute: erst nachfragen. „Zurück“ (auch Esc oder Tippen daneben) lässt alle Eingaben stehen. */
+function confirmDate(){
+  const t = today(), n = Math.round((parse(draft.date) - parse(t)) / 864e5);
+  const rel = {'-1':'gestern', 1:'morgen', '-2':'vorgestern', 2:'übermorgen'}[n] || (n < 0 ? 'vor ' + -n + ' Tagen' : 'in ' + n + ' Tagen');
+  const back = el('button', {class:'btn', type:'button', id:'cd-back', onclick:() => { closeDlg(); $('f-date').focus(); }}, 'Zurück');
+  openDlg('Anderes Datum als heute', el('p', {style:'margin:0'}, 'Der Eintrag wird gespeichert für:'),
+    el('p', {class:'cd-date'}, dayName(draft.date) + ', ' + fmtLong(draft.date), el('small', {text:rel})),
+    el('p', {class:'note', style:'margin:0', text:'Heute ist ' + dayName(t) + ', ' + fmtLong(t) + '.'}),
+    el('div', {class:'cd-btns'}, back, el('button', {class:'btn primary', type:'button', id:'cd-go', onclick:() => { closeDlg(); saveEntry(true); }}, 'Weiter')));
+  $('dlg-close').parentElement.hidden = true;
+  hideToast(); back.focus();
+}
+function saveEntry(dateOk){
+  closeTpl();
+  readFields();
+  const text = draft.text.trim();
+  const by = draft.end ? 'end' : null;
+  const dur = by ? endSpan() : parseDur(draft.dur);
+  const time = validTime(draft.time) ? draft.time : null;
+  if(!validDate(draft.date)) return formError('Bitte ein Datum wählen.');
+  if(!text){ renderSave(); return formError('Bitte einen Text eingeben.'); }
+  if(by && !time) return formError('Zum Ende fehlt noch die Uhrzeit (Beginn).');
+  if(by && !dur) return formError('Beginn und Ende sind gleich. Bitte eine der beiden Uhrzeiten ändern.');
+  if(Number.isNaN(dur)) return formError('Dauer nicht erkannt. Beispiele für eineinhalb Stunden: 1,5 oder 1:30 oder 90m. Höchstens 24 Stunden.');
+  formError('');
+  if(!draft.editId && draft.date !== today() && dateOk !== true) return confirmDate();
+  if(showingSamples()) store.samplesDismissed = true;
+  const now = Date.now();
+  const old = draft.editId ? store.entries.find(x => x.id === draft.editId) : null;
+  if(old) Object.assign(old, cleanEntry({...old, trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, by, updated:now}));
+  else store.entries.push(cleanEntry({id:uid(), trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, by, created:now, updated:now}));
+  dropRedundantDurs();
+  persist();
+  weekStart = mondayOf(draft.date);
+  listGoal = draft.date;
+  const wasEdit = !!draft.editId;
+  draft = {date:draft.date, time:'', area:draft.area, cat:null, text:'', dur:'', editId:null};
+  fillFields(); renderAll();
+  toast(wasEdit ? 'Änderung gespeichert.' : 'Eintrag gespeichert.');
+}
+function startEdit(id){
+  const e = store.entries.find(x => x.id === id);
+  if(!e) return;
+  draft = {date:e.date, time:e.time || '', area:e.area, cat:e.cat, text:e.text, dur:durInput(e.dur), end:e.dur && e.by === 'end' && e.time ? fromMin(toMin(e.time) + e.dur) : '', trip:e.trip, editId:id};
+  closeTpl(false); closeCat();
+  catEdit = false; tplEdit = false; formError('');
+  fillFields(); renderTpl(); renderChips();
+  $('form').scrollIntoView({block:'start', behavior:'smooth'});
+  $('f-text').focus({preventScroll:true});
+}
+function cancelEdit(){
+  draft = {date:today(), time:'', area:draft.area, cat:null, text:'', dur:'', editId:null};
+  formError(''); fillFields(); renderChips();
+}
+function removeEntry(id){
+  const i = store.entries.findIndex(x => x.id === id);
+  if(i < 0) return;
+  const [gone] = store.entries.splice(i, 1);
+  store.deleted[id] = Date.now();
+  if(draft.editId === id) cancelEdit();
+  persist(); renderList();
+  toast('Eintrag gelöscht.', 'Rückgängig', () => {
+    delete store.deleted[id];
+    gone.updated = Date.now();
+    store.entries.push(gone); persist(); renderList();
+  });
+}
+function addCat(){
+  const name = $('f-newcat').value.trim();
+  if(!name) return;
+  const list = store.cats[draft.area];
+  if(catEd){
+    const old = catEd, at = list.indexOf(old);
+    if(list.some((c, i) => i !== at && c.toLowerCase() === name.toLowerCase())){ toast('Diese Kategorie gibt es schon.'); return; }
+    if(at < 0) list.push(name); else list[at] = name;
+    if(draft.cat === old) draft.cat = name;
+    closeCat();
+    store.catsUpdated = Date.now();
+    /* Vorlagen mit dieser Kategorie ziehen mit */
+    const tpl = templates(), hit = t => t.cat && t.cat.toLowerCase() === old.toLowerCase() && (t.area || draft.area) === draft.area;
+    if(old !== name && tpl.some(hit)) setTemplates(tpl.map(t => hit(t) ? {...t, cat:name} : t)); else persist();
+    renderChips();
+    if(old !== name) toast('Kategorie geändert. Bestehende Einträge behalten den alten Namen.');
+    return;
+  }
+  if(!list.some(c => c.toLowerCase() === name.toLowerCase())) list.push(name);
+  draft.cat = list.find(c => c.toLowerCase() === name.toLowerCase());
+  $('f-newcat').value = ''; $('newcat-row').hidden = true;
+  store.catsUpdated = Date.now();
+  persist(); renderChips();
+}
+function removeCat(cat){
+  const area = draft.area, list = store.cats[area];
+  const i = list.indexOf(cat);
+  if(i < 0) return;
+  list.splice(i, 1);
+  if(catEd === cat) closeCat();
+  if(draft.cat === cat) draft.cat = null;
+  store.catsUpdated = Date.now();
+  persist(); renderChips();
+  toast('Kategorie entfernt. Bestehende Einträge behalten sie.', 'Rückgängig', () => {
+    const l = store.cats[area];
+    if(!l.includes(cat)) l.splice(Math.min(i, l.length), 0, cat);
+    store.catsUpdated = Date.now(); persist(); renderChips();
+  });
+}
+
+/* ---------- Bericht ---------- */
+function reportText(){
+  const w = weekData();
+  const P = store.profile || {};
+  const who = [P.name, P.role, P.org].filter(Boolean).join(' · ');
+  const lines = [];
+  if(who) lines.push(who);
+  if(who) lines.push('');
+  lines.push('Wochenbericht KW ' + w.week + '/' + w.year + ' (' + fmtLong(w.start) + ' – ' + fmtLong(w.end) + ')', w.filterLabel + (w.sample ? ' · Beispieldaten' : ''), '');
+  for(const d of w.days){
+    lines.push(d.name + ', ' + fmtShort(d.date));
+    if(!d.entries.length) lines.push('  –');
+    for(const e of d.entries){
+      const head = '[' + AREA[e.area] + (e.cat ? ' · ' + e.cat : '') + ']';
+      const tm = e.time ? (e.end ? e.time + '–' + e.end : e.time) + ' ' : '';
+      lines.push('  • ' + tm + head + (e.text ? ' ' + e.text.replace(/\s*\n\s*/g, ' ') : '') + (e.eff ? ' (' + fmtDur(e.eff) + ')' : ''));
+    }
+    lines.push('');
+  }
+  return lines.join('\n').trimEnd() + '\n';
+}
+function copyReport(){
+  const text = reportText();
+  const fallback = () => {
+    const t = $('report-text');
+    t.value = text; t.hidden = false; t.focus(); t.select();
+    toast('Text markiert. Bitte von Hand kopieren.');
+  };
+  try{ navigator.clipboard.writeText(text).then(() => toast('Bericht kopiert.'), fallback); }
+  catch(e){ fallback(); }
+}
+function pdfSafe(s){
+  return String(s).replace(/[\u2018\u2019\u201A]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"').replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...').replace(/\u00A0/g, ' ').replace(/\u2022/g, '-').replace(/[^\x0A\x20-\x7E\u00A1-\u00FF]/g, '');
+}
+function buildPdf(JsPDF, w, createdOn){
+  const doc = new JsPDF({unit:'mm', format:'a4'});
+  const W = 210, H = 297, M = 18, LEFT = 40, DURW = 22;
+  const INK = [22,38,43], MUTED = [92,111,117], LINE = [213,220,222], COL = {b:[15,107,120], p:[138,75,122]};
+  const textW = W - 2*M - LEFT - DURW;
+  let y = M;
+  const need = h => { if(y + h > H - M - 8){ doc.addPage(); y = M; } };
+
+  doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.setTextColor(...INK);
+  doc.text('Wochenbericht', M, y + 6);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...MUTED);
+  doc.text(pdfSafe('KW ' + w.week + '/' + w.year + '  |  ' + fmtLong(w.start) + ' - ' + fmtLong(w.end)), M, y + 13);
+  doc.text(pdfSafe(w.filterLabel + (w.sample ? '  |  Beispieldaten' : '')), M, y + 18.5);
+  const P = store.profile || {};
+  const right = [];
+  if(P.name) right.push({t:P.name, b:true});
+  if(P.role) right.push({t:P.role});
+  if(P.org) right.push({t:P.org});
+  for(const l of String(P.addr || '').split(/\n+/)) if(l.trim()) right.push({t:l.trim()});
+  const contact = [P.phone ? 'Tel. ' + P.phone : '', P.mail || ''].filter(Boolean);
+  for(const c of contact) right.push({t:c});
+  let ry = y + 5;
+  for(const r of right){
+    doc.setFont('helvetica', r.b ? 'bold' : 'normal'); doc.setFontSize(r.b ? 11 : 9.5); doc.setTextColor(...(r.b ? INK : MUTED));
+    const ls = doc.splitTextToSize(pdfSafe(r.t), 80);
+    doc.text(ls, W - M, ry, {align:'right'});
+    ry += ls.length * (r.b ? 5 : 4.4);
+  }
+  y = Math.max(y + 26, ry + 4);
+
+  for(const d of w.days){
+    need(16);
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
+    y += 6;
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...INK);
+    doc.text(pdfSafe(d.name), M, y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+    doc.text(fmtLong(d.date), W - M, y, {align:'right'});
+    y += 6;
+    if(!d.entries.length){
+      doc.setFontSize(10); doc.setTextColor(...MUTED);
+      doc.text('Keine Einträge', M + LEFT, y);
+      y += 7;
+      continue;
+    }
+    for(const e of d.entries){
+      doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+      const lines = doc.splitTextToSize(pdfSafe(e.text || e.cat || AREA[e.area]), textW);
+      doc.setFontSize(8.5);
+      const catLines = e.cat ? doc.splitTextToSize(pdfSafe(e.cat), LEFT - 6) : [];
+      const tmLine = e.time ? (e.end ? e.time + ' - ' + e.end : e.time) : '';
+      const off = tmLine ? 4.2 : 0;
+      const h = Math.max(lines.length * 4.9, off + 4.2 + catLines.length * 3.8) + 3.5;
+      need(h);
+      doc.setFillColor(...COL[e.area]); doc.rect(M, y - 3.2, 1.1, h - 3, 'F');
+      if(tmLine){ doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...INK); doc.text(tmLine, M + 3.5, y); }
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...COL[e.area]);
+      doc.text(AREA[e.area], M + 3.5, y + off);
+      doc.setFont('helvetica','normal'); doc.setTextColor(...MUTED);
+      if(catLines.length) doc.text(catLines, M + 3.5, y + off + 4, {lineHeightFactor:1.2});
+      doc.setFontSize(10.5); doc.setTextColor(...INK);
+      doc.text(lines, M + LEFT, y, {lineHeightFactor:1.3});
+      if(e.eff){ doc.setFontSize(9.5); doc.setTextColor(...MUTED); doc.text(fmtDur(e.eff), W - M, y, {align:'right'}); }
+      y += h;
+    }
+    y += 2;
+  }
+  need(12);
+  doc.setDrawColor(...LINE); doc.line(M, y, W - M, y);
+  y += 6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+  doc.text(pdfSafe((w.total === 1 ? '1 Eintrag' : w.total + ' Einträge') + (w.minutes ? '  |  erfasste Dauer ' + fmtDur(w.minutes) : '')), M, y);
+  if(P.sign){
+    if(y + 32 > H - M - 8){ doc.addPage(); y = M; }
+    y += 26;
+    doc.setDrawColor(...MUTED); doc.setLineWidth(0.3);
+    doc.line(M, y, M + 60, y); doc.line(W - M - 75, y, W - M, y);
+    doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+    doc.text('Ort, Datum', M, y + 4.5);
+    doc.text(pdfSafe(P.name ? 'Unterschrift ' + P.name : 'Unterschrift'), W - M - 75, y + 4.5);
+  }
+
+  const pages = doc.getNumberOfPages();
+  for(let i = 1; i <= pages; i++){
+    doc.setPage(i); doc.setFontSize(8.5); doc.setTextColor(...MUTED);
+    doc.text('Erstellt am ' + createdOn, M, H - 10);
+    doc.text('Seite ' + i + ' von ' + pages, W - M, H - 10, {align:'right'});
+  }
+  return doc;
+}
+/* ---------- Dateien speichern (normaler Browser-Download) ---------- */
+const downloads = {save: ({filename, data}) => new Promise(resolve => {
+  const blob = data instanceof Blob ? data : new Blob([data], {type: /\.pdf$/.test(filename) ? 'application/pdf' : 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  resolve({status:'saved'});
+})};
+function saveError(){ toast('Speichern hat nicht geklappt. Nutze „Als Text kopieren“.'); }
+function savePdf(){
+  if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
+  const w = weekData();
+  let blob;
+  try{ blob = buildPdf(window.jspdf.jsPDF, w, fmtLong(today())).output('blob'); }
+  catch(e){ return toast('PDF konnte nicht erzeugt werden.'); }
+  downloads.save({filename:pdfName(w), data:blob}).then(() => toast('PDF gespeichert (Download-Ordner).'), saveError);
+}
+
+/* ---------- Vorschau, Teilen, E-Mail ---------- */
+let pvBlob = null, pvWeek = null;
+function makePdfBlob(){
+  if(!(window.jspdf && window.jspdf.jsPDF)) throw new Error('jspdf');
+  const w = weekData();
+  return {w, blob: buildPdf(window.jspdf.jsPDF, w, fmtLong(today())).output('blob')};
+}
+const pdfName = w => 'Wochenbericht_' + w.year + '-KW' + pad(w.week) + '.pdf';
+async function openPreview(){
+  const pv = $('pv'), box = $('pv-pages');
+  pv.hidden = false; $('mailbox').hidden = true;
+  document.body.style.overflow = 'hidden';
+  box.replaceChildren(el('p', {class:'pv-msg', text:'Vorschau wird erstellt …'}));
+  $('pv-close').focus();
+  let made;
+  try{ made = makePdfBlob(); }catch(e){ box.replaceChildren(el('p', {class:'pv-msg', text:'PDF konnte nicht erzeugt werden. Bitte mit Internet neu öffnen.'})); return; }
+  pvBlob = made.blob; pvWeek = made.w;
+  $('pv-title').textContent = 'Vorschau KW ' + made.w.week + '/' + made.w.year;
+  const lib = window.pdfjsLib;
+  if(!lib){ box.replaceChildren(el('p', {class:'pv-msg', text:'Die Vorschau lässt sich gerade nicht anzeigen. Speichern und Teilen funktionieren trotzdem.'})); return; }
+  try{
+    lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await lib.getDocument({data: new Uint8Array(await pvBlob.arrayBuffer())}).promise;
+    const out = [];
+    const width = Math.min(760, (box.clientWidth || 760) - 32);
+    const ratio = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+    for(let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({scale:1});
+      const vp = page.getViewport({scale: width / base.width * ratio});
+      const c = el('canvas', {'aria-label':'Seite ' + i + ' von ' + pdf.numPages, role:'img'});
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      await page.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+      out.push(c);
+    }
+    if(!$('pv').hidden) box.replaceChildren(...out);
+  }catch(e){
+    box.replaceChildren(el('p', {class:'pv-msg', text:'Die Vorschau lässt sich gerade nicht anzeigen. Speichern und Teilen funktionieren trotzdem.'}));
+  }
+}
+function closePreview(){
+  $('pv').hidden = true; document.body.style.overflow = '';
+  $('pv-pages').replaceChildren(); pvBlob = null;
+  $('btn-preview').focus();
+}
+function savePvBlob(){
+  if(!pvBlob) return;
+  downloads.save({filename:pdfName(pvWeek), data:pvBlob}).then(() => toast('PDF gespeichert. Jetzt in der E-Mail anhängen.'), saveError);
+}
+function mailParts(w){
+  const P = store.profile || {};
+  const list = v => String(v || '').split(/[,;\s]+/).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  const rcpt = list(P.rcpt), cc = list(P.cc), bcc = list(P.bcc);
+  const subject = 'Wochenbericht KW ' + w.week + '/' + w.year + (P.name ? ' – ' + P.name : '');
+  const body = 'Guten Tag,\n\nanbei mein Wochenbericht für KW ' + w.week + ' (' + fmtLong(w.start) + ' – ' + fmtLong(w.end) + ') als PDF.\n\nMit freundlichen Grüßen\n' + (P.name || '');
+  return {rcpt, cc, bcc, subject, body};
+}
+function mailHref(w){
+  const m = mailParts(w);
+  const q = ['subject=' + encodeURIComponent(m.subject)];
+  if(m.cc.length) q.push('cc=' + m.cc.join(','));
+  if(m.bcc.length) q.push('bcc=' + m.bcc.join(','));
+  q.push('body=' + encodeURIComponent(m.body));
+  return 'mailto:' + m.rcpt.join(',') + '?' + q.join('&');
+}
+function copyMail(){
+  if(!pvWeek) return;
+  const m = mailParts(pvWeek);
+  const text = (m.rcpt.length ? 'An: ' + m.rcpt.join(', ') + '\n' : '') + (m.cc.length ? 'Cc: ' + m.cc.join(', ') + '\n' : '') +
+    (m.bcc.length ? 'Bcc: ' + m.bcc.join(', ') + '\n' : '') + 'Betreff: ' + m.subject + '\n\n' + m.body;
+  const fallback = () => { const t = $('mb-text'); t.value = text; t.hidden = false; t.focus(); t.select(); toast('Text markiert. Bitte von Hand kopieren.'); };
+  try{ navigator.clipboard.writeText(text).then(() => toast('Mail-Text kopiert.'), fallback); }catch(e){ fallback(); }
+}
+/* Das Teilen-Menü (Android/iPhone) übergibt PDF, Betreff und Text an die Mail-App, aber keine Empfänger:
+   dafür gibt es in Web-Apps kein Feld. Ein mailto-Link übergibt die Empfänger, aber keinen Anhang.
+   Sind Empfänger hinterlegt, stehen deshalb beide Wege zur Wahl. */
+const pvFile = () => new File([pvBlob], pdfName(pvWeek), {type:'application/pdf'});
+function canShareFiles(){
+  try{ return !!(pvBlob && navigator.canShare && navigator.canShare({files:[pvFile()]})); }catch(e){ return false; }
+}
+async function shareNow(){
+  if(!pvBlob || !pvWeek) return;
+  const m = mailParts(pvWeek);
+  /* Adressen aus „An“ vorab in die Zwischenablage, zum Einfügen in der Mail-App */
+  if(m.rcpt.length){
+    try{ await Promise.race([navigator.clipboard.writeText(m.rcpt.join(', ')), new Promise(r => setTimeout(r, 400))]); }catch(e){}
+  }
+  try{
+    await navigator.share({files:[pvFile()], title:m.subject, text:m.body});
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+    showMailbox(false);
+    toast('Teilen hat nicht geklappt. Bitte PDF speichern und in der Mail anhängen.');
+  }
+}
+function sharePdf(){
+  if(!pvBlob || !pvWeek) return;
+  const m = mailParts(pvWeek), can = canShareFiles();
+  if(can && !(m.rcpt.length || m.cc.length || m.bcc.length)) return shareNow();
+  showMailbox(can);
+}
+function showMailbox(two){
+  if(!pvWeek) return;
+  const mb = $('mailbox');
+  mb.hidden = false;
+  two = two === true;
+  for(const id of ['mb-why', 'mb-a', 'mb-b', 'mb-b-note', 'mb-b-act']) $(id).hidden = !two;
+  $('mb-open').href = mailHref(pvWeek);
+  $('mb-drivelink').hidden = true; $('mb-text').hidden = true;
+  const btn = $('mb-drive'); btn.disabled = false; btn.textContent = 'PDF zusätzlich in Drive ablegen';
+  const P = store.profile || {};
+  const mp = mailParts(pvWeek);
+  $('mb-note').textContent = mp.rcpt.length
+    ? 'An: ' + mp.rcpt.join(', ') + (mp.cc.length ? ' · Cc: ' + mp.cc.join(', ') : '') + (mp.bcc.length ? ' · Bcc: ' + mp.bcc.join(', ') : '')
+    : 'Tipp: Empfänger, Cc und Bcc trägst Du unter dem Zahnrad ein.';
+  $('mb-b-note').textContent = 'Betreff und Text sind eingetragen. Empfänger gibt das Teilen-Menü nicht weiter.'
+    + (mp.rcpt.length ? ' Die Adressen aus „An“ liegen danach in der Zwischenablage: in der Mail das Feld „An“ lang drücken und „Einfügen“ wählen.' : '')
+    + (mp.cc.length || mp.bcc.length ? ' Cc und Bcc bitte von Hand eintragen.' : '');
+  mb.scrollIntoView({block:'end'});
+}
+
+function saveBackup(){
+  if(!store.entries.length) return toast('Noch keine eigenen Einträge zum Sichern.');
+  const data = JSON.stringify({app:'wochenbericht', v:2, exported:new Date().toISOString(), entries:store.entries, deleted:store.deleted,
+    cats:store.cats, catsUpdated:store.catsUpdated, profile:store.profile, profileUpdated:store.profileUpdated}, null, 2);
+  downloads.save({filename:'Wochenbericht_Sicherung_' + today() + '.json', data}).then(() => toast('Sicherung gespeichert.'), saveError);
+}
+async function restoreBackup(file){
+  try{
+    const o = JSON.parse(await file.text());
+    const incoming = (Array.isArray(o.entries) ? o.entries : []).map(cleanEntry).filter(Boolean);
+    if(!incoming.length && !o.profile) return toast('In dieser Datei sind keine Einträge.');
+    const byId = new Map(store.entries.map(e => [e.id, e]));
+    let added = 0;
+    const now = Date.now();
+    for(const e of incoming){ if(!byId.has(e.id)) added++; e.updated = Math.max(e.updated, now); delete store.deleted[e.id]; byId.set(e.id, e); }
+    store.entries = [...byId.values()];
+    if(o.cats){
+      const c = cleanCats(o.cats);
+      for(const a of ['b','p']) store.cats[a] = [...new Set([...store.cats[a], ...c[a]])];
+      store.catsUpdated = now;
+    }
+    if(o.profile && !FORM_KEYS.some(k => k !== 'lastKw' && k !== 'lastDur' && (store.profile || {})[k])){
+      const mine = store.profile || {};
+      store.profile = {...cleanProfile(o.profile), ...(mine.tplAt ? {tpl:mine.tpl, tplAt:mine.tplAt} : {})}; store.profileUpdated = now;
+    }
+    store.samplesDismissed = true;
+    dropRedundantDurs();
+    persist(); renderAll();
+    toast(incoming.length ? (incoming.length === 1 ? '1 Eintrag' : incoming.length + ' Einträge') + ' geladen, davon ' + added + ' neu.' : 'Angaben aus der Sicherung geladen.');
+  }catch(e){ toast('Die Datei ließ sich nicht lesen. Bitte eine Sicherung dieser App wählen.'); }
+}
+
+/* ---------- Persönliche Angaben ---------- */
+const profForm = () => JSON.stringify([...FORM_KEYS.map(k => $('p-' + k).value), $('p-sign').checked]);
+let profOpen = '';
+function openProfile(){
+  const P = store.profile || {};
+  $('p-acct').value = user ? user.email : wantedAcct() || '';
+  for(const k of FORM_KEYS) $('p-' + k).value = (k in P ? P[k] : profDefault(k)) || '';
+  $('p-sign').checked = !!P.sign;
+  profOpen = profForm();
+  $('sheet').hidden = false;
+  $($('p-acct').value ? 'p-name' : 'p-acct').focus();
+}
+function closeProfile(){ $('sheet').hidden = true; $('btn-gear').focus(); }
+function saveProfile(){
+  const acct = $('p-acct').value.trim().toLowerCase();
+  if(acct && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(acct)){ toast('Bitte das Google-Konto als vollständige E-Mail-Adresse eintragen.'); $('p-acct').focus(); return; }
+  const p = {};
+  for(const k of FORM_KEYS) p[k] = $('p-' + k).value;
+  p.sign = $('p-sign').checked;
+  if(Number.isNaN(parseDur(p.lastDur))){ toast('Feste Dauer bitte als 1:00, 1,5 oder 90m angeben.'); $('p-lastDur').focus(); return; }
+  /* Nur echte Änderungen speichern, sonst überschreibt ein leeres Formular die Angaben in Drive */
+  if(profForm() !== profOpen){
+    const mine = store.profile || {};
+    store.profile = {...cleanProfile(p), ...('tpl' in mine ? {tpl:mine.tpl} : {}), ...(mine.tplAt ? {tplAt:mine.tplAt} : {})};
+    store.profileUpdated = Date.now();
+    persist();
+  }
+  closeProfile();
+  const now = user ? user.email : lsGet(LAST_USER) || '';
+  lsSet(KONTO, acct || null);
+  renderAll();
+  toast('Einstellungen gespeichert.');
+  if(acct && acct !== now) signIn(false); else renderLogin();
+}
+
+/* ---------- Google-Anmeldung ---------- */
+const CFG = window.WOCHENBERICHT_CONFIG || {};
+const CLIENT_ID = String(CFG.googleClientId || '').trim();
+const configured = /\.apps\.googleusercontent\.com$/.test(CLIENT_ID) && !/^HIER-/.test(CLIENT_ID);
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const LAST_USER = 'wochenbericht.lastUser';
+/* In den Einstellungen hinterlegtes Google-Konto (gilt für dieses Gerät) */
+const KONTO = 'wochenbericht.konto';
+const wantedAcct = () => lsGet(KONTO) || lsGet(LAST_USER);
+let authOpen = 0;
+let tokenClient = null, token = null, tokenExp = 0, user = null, pendingSync = false;
+const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet = (k, v) => { try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
+const hasToken = () => !!token && Date.now() < tokenExp;
+
+/* ---------- Automatische Anmeldung ----------
+   Ohne Klick und ohne Pop-up: kurze Weiterleitung zu Google (prompt=none) und zurück.
+   Klappt das nicht, bleibt der Knopf zum Anmelden. */
+const TOK = 'wochenbericht.token', AUTO = 'wochenbericht.auto', VIEW = 'wochenbericht.view';
+const ssGet = k => { try{ return sessionStorage.getItem(k); }catch(e){ return null; } };
+const ssSet = (k, v) => { try{ v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); return true; }catch(e){ return false; } };
+const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+let autoFailed = false;
+function saveToken(){ lsSet(TOK, token && user ? JSON.stringify({t:token, e:tokenExp, u:user.email}) : null); }
+function restoreToken(){
+  try{
+    const o = JSON.parse(lsGet(TOK) || 'null');
+    if(o && o.t && o.e > Date.now() + 60000 && o.u === lsGet(LAST_USER)){ token = o.t; tokenExp = o.e; user = {email:o.u, name:o.u}; return true; }
+  }catch(e){}
+  lsSet(TOK, null);
+  return false;
+}
+/* Antwort von Google aus der Adresse lesen; true, wenn die Anmeldung läuft */
+function readAuthReturn(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(!h.has('state') || !(h.has('access_token') || h.has('error'))) return false;
+  history.replaceState(null, '', location.pathname);
+  const a = JSON.parse(ssGet(AUTO) || '{}');
+  ssSet(AUTO, JSON.stringify({at:a.at || Date.now()}));
+  if(!a.state || a.state !== h.get('state') || h.has('error')){ autoFailed = true; return false; }
+  onToken({access_token:h.get('access_token'), expires_in:h.get('expires_in')});
+  return true;
+}
+/* ---------- Online-Hilfe: gleicher Inhalt wie das Handbuch (hilfe.json, Bilder in hilfe/) ---------- */
+let help = null, helpAt = null, helpHits = [];
+const fold = s => s.toLowerCase().replace(/[äáàâ]/g, 'a').replace(/[öóòô]/g, 'o').replace(/[üúùû]/g, 'u').replace(/[éèê]/g, 'e');
+const HELP_SYN = {email:'e-mail', offline:'ohne internet', entfernen:'losch', loschen:'entfern', xlsx:'excel', backup:'sicherung', login:'anmeld', einloggen:'anmeld', logout:'abmeld', ausloggen:'abmeld', benutzer:'konto', nutzer:'konto', reihenfolge:'sortier', verschieben:'sortier', update:'fassung', diktat:'diktier', spracheingabe:'diktier', drucken:'pdf', bearbeiten:'ander', umbenennen:'ander', duplizieren:'kopier', wochenstunden:'wochensumme', durchschnitt:'ø'};
+/* Suchwort und seine Varianten: Wortstamm („kopieren“ findet auch „kopiert“) und verwandte Begriffe */
+function helpTerms(q){
+  return fold(q).split(/[\s,;.!?„“"()]+/).filter(w => w.length > 1 || /\d/.test(w)).map(w => {
+    const stem = w.length > 5 ? w.replace(/(en|er|es|em|st|e|n|s|t)$/, '') : w;
+    return [...new Set([w, stem, HELP_SYN[w]].filter(Boolean))];
+  });
+}
+function helpIndex(list){
+  for(const [i, s] of list.entries()){
+    const box = document.createElement('template'); box.innerHTML = s.h;
+    let part = {sec:i, h3:'', blocks:[]}; s.parts = [part];
+    for(const n of box.content.querySelectorAll('h3,p,li,tr,.tip,figcaption')){
+      const text = n.tagName === 'TR' ? [...n.children].map(c => c.textContent.trim()).filter(Boolean).join(' – ') : n.textContent.replace(/\s+/g, ' ').trim();
+      if(n.tagName === 'H3'){ part = {sec:i, h3:text, blocks:[]}; s.parts.push(part); }
+      else if(text && !n.querySelector('th')) part.blocks.push(text);
+    }
+    s.parts = s.parts.filter(p => p.h3 || p.blocks.length);
+  }
+  return list;
+}
+function helpSearch(q){
+  const terms = helpTerms(q), out = [];
+  if(!terms.length) return out;
+  const has = (text, t) => t.some(v => text.includes(v));
+  const run = all => {
+    for(const s of help){
+      const title = fold(s.t), keys = fold(s.k || '');
+      s.parts.forEach((p, n) => {
+        const h3 = fold(p.h3), blocks = p.blocks.map(fold), body = blocks.join(' ');
+        let score = 0, hit = 0, own = 0;
+        for(const t of terms){
+          let v = 0;
+          if(has(title, t)) v += 8;
+          if(has(h3, t)){ v += 7; own++; }
+          if(has(body, t)){ v += body.includes(t[0]) ? 4 : 2; own++; }
+          if(has(keys, t)) v += 3;
+          if(v){ hit++; score += v; }
+        }
+        if(all ? hit < terms.length : !hit) return;
+        if(!own && n) return;                       /* nur Kapitelname passt: Kapitel einmal zeigen */
+        let best = -1, bi = 0;
+        blocks.forEach((b, i) => { const c = terms.filter(t => has(b, t)).length + (terms.length > 1 && b.includes(fold(q).trim()) ? 2 : 0); if(c > best){ best = c; bi = i; } });
+        if(best > 1) score += best * 2;
+        out.push({sec:p.sec, h3:p.h3, text:p.blocks[bi] || '', at:best > 0 ? bi : -1, score});
+      });
+    }
+  };
+  run(true);
+  if(!out.length && terms.length > 1){ run(false); out.near = true; }
+  const near = out.near, r = out.sort((a, b) => b.score - a.score).slice(0, 15);
+  r.near = near;
+  return r;
+}
+/* Fundstellen in Text gelb markieren */
+function helpRanges(text, terms){
+  const f = fold(text), r = [];
+  for(const t of terms) for(const v of t) for(let i = f.indexOf(v); i >= 0; i = f.indexOf(v, i + v.length)) r.push([i, i + v.length]);
+  r.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const m = [];
+  for(const x of r){ const l = m[m.length - 1]; if(l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else m.push([...x]); }
+  return m;
+}
+function helpMarked(text, terms){
+  const out = []; let p = 0;
+  for(const [a, b] of helpRanges(text, terms)){ out.push(text.slice(p, a), el('mark', {text:text.slice(a, b)})); p = b; }
+  out.push(text.slice(p));
+  return out;
+}
+function helpSnippet(text, terms){
+  const r = helpRanges(text, terms);
+  if(text.length <= 150) return text;
+  const from = r.length ? Math.max(0, r[0][0] - 50) : 0, a = from ? text.indexOf(' ', from) + 1 : 0;
+  let b = a + 150; if(b < text.length) b = text.lastIndexOf(' ', b);
+  return (a ? '… ' : '') + text.slice(a, b) + (b < text.length ? ' …' : '');
+}
+function helpShow(nodes, top){
+  $('hp-view').replaceChildren(...nodes);
+  $('hp-body').scrollTop = top || 0;
+}
+function helpHome(){
+  helpAt = null;
+  const q = $('hp-q').value.trim(), terms = helpTerms(q);
+  if(!help) return;
+  if(!terms.length) return helpShow([el('ul', {class:'hp-list'}, help.map((s, i) => el('li', null, el('button', {type:'button', class:'hp-item', onclick:() => helpOpen(i)}, s.t))))]);
+  const hits = helpSearch(q);
+  if(!hits.length) return helpShow([el('p', {class:'note', text:'Nichts gefunden zu „' + q + '“. Versuche ein anderes oder kürzeres Wort, z. B. „Dauer“, „PDF“ oder „Konto“.'}),
+    el('button', {type:'button', class:'btn', onclick:() => { $('hp-q').value = ''; helpHome(); }}, 'Alle Themen zeigen')]);
+  helpShow([el('p', {class:'note', style:'margin:0 0 10px'}, hits.near ? 'Kein Treffer mit allen Wörtern. Ähnliche Stellen:' : hits.length === 1 ? '1 Treffer' : hits.length + ' Treffer'),
+    el('ul', {class:'hp-list'}, hits.map(h => el('li', null, el('button', {type:'button', class:'hp-item', onclick:() => helpOpen(h.sec, h, terms)},
+      ...helpMarked(help[h.sec].t + (h.h3 ? ' › ' + h.h3 : ''), terms), h.text ? el('small', null, ...helpMarked(helpSnippet(h.text, terms), terms)) : null))))]);
+}
+let helpTop = 0;
+function helpOpen(i, hit, terms, nav){
+  if(!nav && helpAt == null){ helpTop = $('hp-body').scrollTop; history.pushState({help:2}, ''); }
+  helpAt = i;
+  const s = help[i], box = el('article', {class:'hp'}), found = $('hp-q').value.trim();
+  box.innerHTML = s.h;
+  box.prepend(el('h2', {text:s.t}));
+  if(terms){
+    const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
+    while(w.nextNode()) nodes.push(w.currentNode);
+    for(const n of nodes) if(helpRanges(n.data, terms).length) n.replaceWith(...helpMarked(n.data, terms));
+  }
+  const go = k => el('button', {type:'button', class:'btn', onclick:() => helpOpen(k)}, k < i ? '‹ Vorheriges Thema' : 'Nächstes Thema ›');
+  helpShow([el('button', {type:'button', class:'btn hp-back', onclick:helpUp}, found ? '‹ Zurück zu den Treffern' : '‹ Alle Themen'), box,
+    el('div', {class:'hp-nav'}, i > 0 ? go(i - 1) : el('span'), i < help.length - 1 ? go(i + 1) : null)]);
+  $('hp-body').focus({preventScroll:true});
+  if(hit && (hit.h3 || hit.at >= 0)){
+    /* zur Fundstelle: Überschrift des Abschnitts oder der Absatz mit den meisten Treffern */
+    const norm = x => x.textContent.replace(/\s+/g, ' ').trim();
+    const all = [...box.querySelectorAll('h3,p,li,tr,.tip,figcaption')], from = hit.h3 ? all.findIndex(n => n.tagName === 'H3' && norm(n) === hit.h3) : 0;
+    const row = n => n.tagName === 'TR' ? [...n.children].map(c => c.textContent.trim()).filter(Boolean).join(' – ') : norm(n);
+    const goal = all.slice(Math.max(0, from)).find(n => row(n) === hit.text) || all[from];
+    if(goal) requestAnimationFrame(() => { const b = $('hp-body'); b.scrollTop += (goal.getBoundingClientRect().top - b.getBoundingClientRect().top) / uiZoom - b.clientHeight * .25; });
+  }
+}
+async function openHelp(){
+  if(!$('help').hidden) return;
+  $('help').hidden = false; document.body.style.overflow = 'hidden';
+  history.pushState({help:1}, '');
+  $('hp-q').value = ''; helpAt = null; helpTop = 0;
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches) $('hp-q').focus(); else $('hp-close').focus();
+  if(help) return helpHome();
+  helpShow([el('p', {class:'note', text:'Hilfe wird geladen …'})]);
+  try{
+    const r = await fetch('hilfe.json');
+    if(!r.ok) throw 0;
+    help = helpIndex(await r.json());
+    helpHome();
+  }catch(e){
+    helpShow([el('p', {class:'note', text:'Die Hilfe ließ sich nicht laden. Bitte mit Internetverbindung noch einmal versuchen.'})]);
+  }
+}
+function hideHelp(){
+  $('help').hidden = true; helpAt = null; document.body.style.overflow = '';
+  $('btn-help').focus();
+}
+function closeHelp(){
+  if($('help').hidden) return;
+  const deep = helpAt != null ? 2 : 1;
+  hideHelp();
+  history.go(-deep);
+}
+/* Zurück-Taste: vom Thema zur Liste, von der Liste zurück zur App */
+let helpSkip = 0;
+function helpUp(){
+  const typed = document.activeElement === $('hp-q');
+  helpSkip++; helpHome(); $('hp-body').scrollTop = typed ? 0 : helpTop;
+  history.back();
+}
+function helpBack(){
+  if(helpSkip){ helpSkip--; return; }
+  if($('help').hidden) return;
+  if(helpAt != null){ helpHome(); $('hp-body').scrollTop = helpTop; } else hideHelp();
+}
+
+const formBusy = () => { readFields(); return !!(draft.text.trim() || draft.dur || draft.end || draft.time || draft.cat || draft.editId || recOn) || !$('newcat-row').hidden || !$('newtpl-row').hidden || !!drag || !$('sheet').hidden || !$('pv').hidden || !$('help').hidden || !$('dlg').hidden; };
+async function autoLogin(){
+  const last = lsGet(LAST_USER) && wantedAcct();
+  if(!configured || !last || Date.now() - authOpen < 120000 || hasToken() || autoFailed || !navigator.onLine || document.visibilityState !== 'visible' || formBusy()) return false;
+  if(!$('toast').hidden && !$('toast-act').hidden){ setTimeout(autoLogin, 2000); return false; }
+  const a = JSON.parse(ssGet(AUTO) || '{}');
+  if(a.at && Date.now() - a.at < 60000) return false;
+  try{ const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return false; }catch(e){ return false; }
+  if(hasToken() || formBusy() || Date.now() - authOpen < 120000) return false;
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  if(!ssSet(AUTO, JSON.stringify({state, at:Date.now()}))) return false;
+  cache();
+  ssSet(VIEW, JSON.stringify({at:Date.now(), weekStart, filter, date:draft.date, area:draft.area}));
+  setSync('busy', 'Anmeldung …');
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({client_id:CLIENT_ID, redirect_uri:appUrl(), response_type:'token',
+    scope:SCOPE, prompt:'none', login_hint:last, state}));
+  return true;
+}
+
+function initAuth(tries = 0){
+  if(!configured){ renderLogin(); setSync('err', 'Noch nicht eingerichtet'); return; }
+  if(!(window.google && google.accounts && google.accounts.oauth2)){
+    if(tries < 60) return void setTimeout(() => initAuth(tries + 1), 250);
+    setSync('err', 'Google nicht erreichbar'); renderLogin(); return;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPE,
+    callback: onToken,
+    error_callback: err => {
+      pendingSync = false; authOpen = 0;
+      if(hasToken()){
+        if(user) lsSet(KONTO, user.email); renderLogin(); sync(); return; }
+      setSync('err', err && err.type === 'popup_closed' ? 'Anmeldung abgebrochen' : 'Anmeldung nicht möglich');
+      renderLogin();
+    }
+  });
+  renderLogin();
+  if(hasToken()) return;
+  if(!user) setSync('err', 'Nicht angemeldet · tippen');
+  else setSync('err', 'Zum Abgleich tippen');
+}
+/* Muss direkt aus einem Klick aufgerufen werden (Pop-up) */
+function loadGis(){
+  if(window.google && google.accounts && google.accounts.oauth2) return initAuth();
+  if(loadGis.busy) return;
+  loadGis.busy = true;
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client';
+  s.onload = () => { loadGis.busy = false; initAuth(); };
+  s.onerror = () => { loadGis.busy = false; s.remove(); };
+  document.head.append(s);
+}
+function signIn(force){
+  if(!configured){ toast('Die App ist noch nicht eingerichtet (config.js).'); return; }
+  if(!tokenClient){
+    if(!navigator.onLine){ toast('Keine Internetverbindung. Die Anmeldung braucht Internet.'); return; }
+    toast('Verbindung zu Google wird aufgebaut. Bitte gleich noch einmal tippen.');
+    loadGis();
+    return;
+  }
+  const last = wantedAcct();
+  authOpen = Date.now();
+  setSync('busy', 'Anmeldung …');
+  tokenClient.requestAccessToken({prompt: force || !last ? 'select_account' : '', login_hint: force ? undefined : last || undefined});
+}
+async function onToken(resp){
+  authOpen = 0;
+  if(!resp || resp.error || !resp.access_token){ setSync('err', 'Anmeldung nicht möglich'); renderLogin(); return; }
+  token = resp.access_token;
+  tokenExp = Date.now() + (Number(resp.expires_in || 3600) - 120) * 1000;
+  try{
+    const about = await (await api(API + '/about?fields=user(emailAddress,displayName)')).json();
+    const email = String(about.user && about.user.emailAddress || '').toLowerCase();
+    switchUser(email, about.user && about.user.displayName);
+  }catch(e){ return syncError(e); }
+  autoFailed = false;
+  saveToken();
+  renderLogin();
+  sync();
+}
+function switchUser(email, name){
+  const prevKey = KEY;
+  const newKey = 'wochenbericht.v2.' + (email || 'unbekannt');
+  user = {email, name: name || email};
+  lsSet(LAST_USER, email); lsSet(KONTO, email);
+  if(newKey === prevKey) return;
+  const hadLocal = prevKey === 'wochenbericht.v2.local' && (store.entries.length > 0 || store.profileUpdated > 0 || store.catsUpdated > 0 || store.profile.tplAt > 0);
+  const carry = hadLocal ? {entries: store.entries, deleted: store.deleted, cats: store.cats, catsUpdated: store.catsUpdated,
+    profile: {...store.profile, tplAt:0}, profileUpdated: store.profileUpdated || store.profile.tplAt ? 1 : 0} : null;
+  KEY = newKey;
+  resetStore();
+  load(); dropRedundantDurs();
+  folderId = null; dataFileId = null; reportsFolderId = null; $('lnk-folder').hidden = true;
+  if(carry){
+    merge(carry); dropRedundantDurs();
+    store.dirty = true;
+    lsSet('wochenbericht.v2.local', null);
+  }
+  cache();
+  if(draft.editId) cancelEdit();
+  renderAll();
+  if(prevKey !== 'wochenbericht.v2.local') toast('Jetzt angemeldet als ' + email + '.');
+}
+function resetStore(){
+  Object.assign(store, {entries:[], cats:{b:[...DEFAULT_CATS.b], p:[...DEFAULT_CATS.p]}, catsUpdated:0, deleted:{}, samplesDismissed:false,
+    profile:{}, profileUpdated:0, dirty:false, lastFileId:null, lastSync:0, dataVersion:null, dataFileId:null});
+}
+function signOut(){
+  const unsaved = store.entries.length > 0 && (store.dirty || !store.lastSync);
+  token = null; tokenExp = 0; user = null; folderId = null; dataFileId = null; reportsFolderId = null; $('lnk-folder').hidden = true;
+  lsSet(TOK, null);
+  lsSet(LAST_USER, null);
+  KEY = 'wochenbericht.v2.local';
+  resetStore(); load(); dropRedundantDurs(); renderAll(); renderLogin();
+  setSync('err', 'Nicht angemeldet · tippen');
+  toast(unsaved ? 'Abgemeldet. Nicht gesicherte Einträge dieses Kontos bleiben in diesem Browser.' : 'Abgemeldet. Deine Daten liegen weiter in Deinem Drive.');
+}
+function renderLogin(){
+  const card = $('login-card');
+  const last = wantedAcct(), was = lsGet(LAST_USER);
+  if(!configured){
+    card.hidden = false;
+    $('login-title').textContent = 'Einrichtung fehlt';
+    $('login-text').textContent = 'In der Datei config.js ist noch keine Google-Client-ID eingetragen. Bis dahin speichert die App nur in diesem Browser.';
+    $('btn-login').hidden = true; $('btn-other').hidden = true;
+  }else if(hasToken()){
+    card.hidden = true;
+  }else{
+    card.hidden = false;
+    $('btn-login').hidden = false; $('btn-other').hidden = !last;
+    $('login-title').textContent = last ? 'Mit Drive verbinden' : 'Mit Google anmelden';
+    $('btn-login-label').textContent = last ? 'Weiter als ' + last : 'Mit Google anmelden';
+    $('login-text').textContent = last
+      ? 'Ein Tipp genügt, dann gleicht die App Deine Einträge mit Google Drive ab. Neue Einträge werden bis dahin auf diesem Gerät vorgehalten.'
+      : 'Melde Dich mit Deinem Google-Konto an. Deine Einträge werden dann bei jeder Änderung in Deinem Google Drive gesichert, im Ordner „Wochenbericht (App)“. Die App sieht nur die Dateien, die sie selbst anlegt.';
+  }
+  $('acct-line').textContent = user ? 'Angemeldet als ' + user.email + '.' : (was ? 'Zuletzt angemeldet als ' + was + '.' : 'Nicht angemeldet.');
+  $('btn-logout').hidden = !(user || was);
+  $('btn-switch').hidden = !configured || !(user || was);
+  renderCarry();
+}
+
+/* ---------- Einträge eines anderen Kontos, die nie in Drive ankamen ---------- */
+const V2 = 'wochenbericht.v2.';
+function stranded(){
+  const out = [];
+  if(!user) return out;
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(!k || k.indexOf(V2) !== 0 || k === KEY || k === V2 + 'local') continue;
+      const o = JSON.parse(localStorage.getItem(k) || 'null');
+      if(!o || o.lastSync || o.carryDone) continue;
+      const n = (Array.isArray(o.entries) ? o.entries : []).map(cleanEntry).filter(Boolean).length;
+      if(n) out.push({key:k, email:k.slice(V2.length), n, data:o});
+    }
+  }catch(e){}
+  return out;
+}
+function renderCarry(){
+  const list = stranded(), card = $('carry-card');
+  card.hidden = !list.length;
+  if(!list.length) return;
+  const s = list[0];
+  $('carry-text').textContent = 'In diesem Browser ' + (s.n === 1 ? 'liegt 1 Eintrag' : 'liegen ' + s.n + ' Einträge') + ' vom Konto ' + s.email
+    + ', die nie in Google Drive gesichert wurden. Sollen sie in das jetzt angemeldete Konto ' + user.email + ' übernommen werden?';
+  $('btn-carry-yes').onclick = () => carry(s, true);
+  $('btn-carry-no').onclick = () => carry(s, false);
+}
+function carry(s, yes){
+  if(yes){
+    merge({entries:s.data.entries, deleted:s.data.deleted, cats:s.data.cats, catsUpdated:s.data.catsUpdated, profile:s.data.profile, profileUpdated:s.data.profileUpdated});
+    dropRedundantDurs();
+    persist();
+    renderAll();
+  }
+  s.data.carryDone = Date.now();
+  lsSet(s.key, JSON.stringify(s.data));
+  renderCarry();
+  toast(yes ? (s.n === 1 ? '1 Eintrag' : s.n + ' Einträge') + ' übernommen.' : 'Nicht übernommen. Die Einträge bleiben beim Konto ' + s.email + '.');
+}
+
+/* ---------- Google Drive (REST) ---------- */
+const API = 'https://www.googleapis.com/drive/v3';
+const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const FOLDER = 'Wochenbericht (App)';
+const DATA = 'wochenbericht-daten.json';
+let folderId = null, dataFileId = null, syncState = 'busy', syncTimer = 0, syncChain = Promise.resolve(), retried = false;
+
+function setSync(state, text){
+  syncState = state;
+  const c = $('sync-chip');
+  c.dataset.s = state;
+  $('sync-text').textContent = text;
+  c.title = text;
+  renderStoreNote();
+}
+async function api(url, opts = {}){
+  if(!hasToken()) throw {code:'auth'};
+  let r;
+  try{ r = await fetch(url, {...opts, headers:{Authorization:'Bearer ' + token, ...(opts.headers || {})}}); }
+  catch(e){ throw {code:'offline'}; }
+  if(r.status === 401){ token = null; tokenExp = 0; lsSet(TOK, null); setTimeout(autoLogin, 500); throw {code:'auth'}; }
+  if(r.status === 403 || r.status === 429){
+    const t = await r.text().catch(() => '');
+    let reason = '', message = '';
+    try{ const j = JSON.parse(t).error; message = String(j.message || ''); reason = String((j.errors && j.errors[0] && j.errors[0].reason) || j.status || ''); }catch(e){ message = t.slice(0, 200); }
+    const rate = r.status === 429 || /^(rateLimitExceeded|userRateLimitExceeded)$/.test(reason);
+    throw {code: rate ? 'rate' : 'forbidden', status:r.status, reason, message};
+  }
+  if(!r.ok) throw {code:'http', status:r.status, message: await r.text().catch(() => '')};
+  return r;
+}
+const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+async function findOne(query){
+  const r = await (await api(API + '/files?pageSize=5&fields=files(id,name,version,webViewLink)&orderBy=modifiedTime%20desc&q=' + encodeURIComponent(query))).json();
+  return (r.files || [])[0] || null;
+}
+async function createFolder(name, parent){
+  const r = await api(API + '/files?fields=id', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name, mimeType:'application/vnd.google-apps.folder', parents: parent ? [parent] : undefined})});
+  return (await r.json()).id;
+}
+async function ensureFolder(){
+  if(folderId) return folderId;
+  const f = await findOne('name = ' + q(FOLDER) + " and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  folderId = f ? f.id : await createFolder(FOLDER);
+  const a = $('lnk-folder');
+  a.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(folderId);
+  a.hidden = false;
+  return folderId;
+}
+function multipart(meta, blob){
+  const b = 'wb' + Math.random().toString(36).slice(2);
+  const body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+    '\r\n--' + b + '\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + b + '--'], {type:'multipart/related; boundary=' + b});
+  return {body, type:'multipart/related; boundary=' + b};
+}
+function merge(remote){
+  let changed = false;
+  const byId = new Map(store.entries.map(e => [e.id, e]));
+  const del = {...store.deleted};
+  for(const [k,t] of Object.entries(cleanDeleted(remote.deleted))) if(!(del[k] >= t)) del[k] = t;
+  for(const raw of Array.isArray(remote.entries) ? remote.entries : []){
+    const e = cleanEntry(raw);
+    if(!e) continue;
+    const mine = byId.get(e.id);
+    if(!mine || e.updated > mine.updated){ byId.set(e.id, e); changed = true; }
+  }
+  const entries = [...byId.values()].filter(e => !(del[e.id] >= e.updated));
+  if(entries.length !== store.entries.length) changed = true;
+  store.entries = entries;
+  store.deleted = del;
+  const rc = Number(remote.catsUpdated) || 0;
+  if(remote.cats && (rc > store.catsUpdated || !rc && !store.catsUpdated)){ store.cats = cleanCats(remote.cats); store.catsUpdated = rc; changed = true; }
+  const rp = Number(remote.profileUpdated) || 0;
+  if(remote.profile){
+    const mine = store.profile || {}, theirs = cleanProfile(remote.profile), a = mine.tplAt || 0, b = theirs.tplAt || 0;
+    const newer = rp > store.profileUpdated;
+    let next = newer ? theirs : mine;
+    if(b > a && next !== theirs) next = {...next, tpl:theirs.tpl, tplAt:b};
+    if(a > b && next !== mine) next = {...next, tpl:mine.tpl, tplAt:a};
+    if(newer) store.profileUpdated = rp;
+    if(next !== mine){ store.profile = next; changed = true; }
+  }
+  return changed;
+}
+function dataJson(){
+  return JSON.stringify({app:'wochenbericht', v:2, saved:new Date().toISOString(),
+    entries:store.entries.map(({id,date,time,area,cat,text,dur,by,trip,created,updated}) => ({id,date,time,area,cat,text,dur,by,trip,created,updated})),
+    deleted:store.deleted, cats:store.cats, catsUpdated:store.catsUpdated, profile:store.profile, profileUpdated:store.profileUpdated});
+}
+function missingRemotely(remote){
+  const rIds = new Map((remote.entries || []).map(e => [String(e.id), Number(e.updated) || Number(e.created) || 0]));
+  if(store.entries.some(e => !rIds.has(e.id) || rIds.get(e.id) < e.updated)) return true;
+  const rDel = cleanDeleted(remote.deleted);
+  if(Object.keys(store.deleted).some(k => !(k in rDel))) return true;
+  if(store.catsUpdated > (Number(remote.catsUpdated) || 0)) return true;
+  if(store.profileUpdated > (Number(remote.profileUpdated) || 0)) return true;
+  if((store.profile.tplAt || 0) > (Number(remote.profile && remote.profile.tplAt) || 0)) return true;
+  return false;
+}
+async function doSync(){
+  if(!hasToken()){
+    setSync('err', store.dirty ? 'Nicht gesichert · tippen' : 'Zum Abgleich tippen');
+    renderLogin();
+    return;
+  }
+  setSync('busy', store.dirty ? 'Sichere in Drive …' : 'Gleiche ab …');
+  const parent = await ensureFolder();
+  if(!dataFileId) dataFileId = store.dataFileId || null;
+  if(!dataFileId){
+    const f = await findOne('name = ' + q(DATA) + ' and ' + q(parent) + ' in parents and trashed = false');
+    if(f) dataFileId = f.id;
+  }
+  if(dataFileId){
+    let meta;
+    try{ meta = await (await api(API + '/files/' + encodeURIComponent(dataFileId) + '?fields=id,version,trashed')).json(); }
+    catch(e){ if(e.code === 'http' && e.status === 404){ dataFileId = null; store.dataFileId = null; store.dataVersion = null; meta = null; } else throw e; }
+    if(meta && meta.trashed){ dataFileId = null; meta = null; }
+    if(meta && String(meta.version) !== String(store.dataVersion)){
+      const remote = await (await api(API + '/files/' + encodeURIComponent(dataFileId) + '?alt=media')).json();
+      if(remote && remote.app === 'wochenbericht'){
+        merge(remote); dropRedundantDurs(); renderAll();
+        if(missingRemotely(remote)) store.dirty = true;
+      }
+      store.dataVersion = String(meta.version);
+    }
+  }
+  if(store.dirty || !dataFileId){
+    const blob = new Blob([dataJson()], {type:'application/json'});
+    let res;
+    if(dataFileId){
+      res = await (await api(UPLOAD + '/files/' + encodeURIComponent(dataFileId) + '?uploadType=media&fields=id,version',
+        {method:'PATCH', headers:{'Content-Type':'application/json'}, body: blob})).json();
+    }else{
+      const m = multipart({name:DATA, parents:[parent], mimeType:'application/json'}, blob);
+      res = await (await api(UPLOAD + '/files?uploadType=multipart&fields=id,version', {method:'POST', headers:{'Content-Type':m.type}, body:m.body})).json();
+    }
+    dataFileId = res.id;
+    store.dataVersion = String(res.version);
+    store.dirty = false;
+  }
+  store.dataFileId = dataFileId;
+  store.lastSync = Date.now();
+  cache();
+  retried = false; lastErr = '';
+  setSync('ok', 'In Drive gesichert ' + fmtStamp(store.lastSync).slice(7));
+}
+function syncError(e){
+  const c = e && e.code;
+  if(c === 'auth'){ renderLogin(); setSync('err', (store.dirty ? 'Nicht gesichert' : 'Anmeldung abgelaufen') + ' · tippen'); return; }
+  if(c === 'offline'){ setSync('err', 'Offline · ' + (store.dirty ? 'wird später gesichert' : 'tippen zum Abgleich')); return; }
+  if(c === 'rate' && !retried){ retried = true; setSync('busy', 'Drive ausgelastet, versuche erneut …'); scheduleSync(5000 + Math.random()*3000); return; }
+  setSync('err', 'Nicht gesichert · tippen zum Wiederholen');
+  const busy = 'Google begrenzt gerade die Zahl der Anfragen. Bitte in ein paar Minuten noch einmal versuchen.';
+  const why = {
+    storageQuotaExceeded:'Der Google-Speicher dieses Kontos ist voll, oder das Konto hat keinen Drive-Speicher. Bitte unter drive.google.com prüfen.',
+    accessNotConfigured:'Die Google Drive API ist im Google-Cloud-Projekt nicht aktiviert.',
+    insufficientPermissions:'Bei der Anmeldung wurde der Zugriff auf Google Drive nicht erteilt. Bitte abmelden, neu anmelden und den Drive-Zugriff bestätigen.',
+    domainPolicy:'Der Administrator dieses Google-Kontos erlaubt keine Drive-Apps.',
+    rateLimitExceeded:busy, userRateLimitExceeded:busy,
+    dailyLimitExceeded:'Das Tageslimit des Google-Projekts ist erreicht.'
+  }[e && e.reason] || (c === 'forbidden' ? 'Google verweigert den Zugriff auf Drive.' : 'Der Abgleich mit Drive hat nicht geklappt.');
+  const tech = e && (e.reason || e.message) ? ' Meldung: ' + [e.status, e.reason, String(e.message || '').slice(0, 160)].filter(Boolean).join(' · ') : '';
+  $('drive-detail').textContent = why + ' Deine Einträge bleiben auf diesem Gerät, bis es wieder klappt.' + tech;
+  if(why + tech !== lastErr){ lastErr = why + tech; toast(why + tech, 'OK', () => {}); }
+}
+let lastErr = '';
+function sync(){
+  syncChain = syncChain.then(doSync).catch(syncError);
+  return syncChain;
+}
+function scheduleSync(ms){
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(sync, ms);
+}
+/* Aus einem Klick heraus: abgelaufenes Token gleich erneuern */
+function syncFromGesture(){
+  if(!configured) return;
+  if(!hasToken()){ signIn(false); return; }
+  retried = false; lastErr = '';
+  sync();
+}
+/* Wird von persist() nach jeder Änderung aufgerufen */
+function afterChange(){
+  if(!configured) return;
+  if(hasToken()) scheduleSync(300);
+  else { setSync('err', 'Nicht gesichert · tippen'); renderLogin(); setTimeout(autoLogin, 1500); }
+}
+
+/* ---------- Installation als App ---------- */
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('btn-install').hidden = false; });
+addEventListener('appinstalled', () => { installEvt = null; $('btn-install').hidden = true; toast('App installiert.'); });
+function installApp(){
+  if(!installEvt) return;
+  installEvt.prompt();
+  installEvt.userChoice.finally(() => { installEvt = null; $('btn-install').hidden = true; });
+}
+if('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:'){
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => r.update()).catch(() => {}));
+}
+
+/* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
+const APP_VERSION = 'wb-26';   /* immer gleich wie VERSION in sw.js */
+let updateSeen = false;
+async function checkVersion(manual){
+  try{
+    const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'});
+    const m = r.ok && (await r.text()).match(/const VERSION = '([^']+)'/);
+    if(!m) throw 0;
+    const num = v => parseInt(String(v).replace('wb-', ''), 10) || 0;
+    if(num(m[1]) <= num(APP_VERSION)){
+      $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '') + ' · aktuell';
+      if(manual) toast('Du hast die neueste Fassung.');
+      return;
+    }
+    $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '') + ' · neue Fassung ' + m[1].replace('wb-', '') + ' verfügbar';
+    $('btn-update').textContent = 'Neue Fassung laden';
+    $('btn-update').onclick = loadUpdate;
+    if(!updateSeen || manual){ updateSeen = true; toast('Neue Fassung verfügbar.', 'Jetzt laden', loadUpdate); }
+  }catch(e){ if(manual) toast('Prüfung gerade nicht möglich. Bitte mit Internet noch einmal versuchen.'); }
+}
+async function loadUpdate(){
+  readFields();
+  if(draft.text.trim() && !loadUpdate.ok){ loadUpdate.ok = true; toast('Dein angefangener Eintrag ist noch nicht gespeichert.', 'Trotzdem laden', loadUpdate); return; }
+  try{ await fetch('./', {cache:'reload'}); await fetch('index.html', {cache:'reload'}); }catch(e){}
+  location.reload();
+}
+if(window.matchMedia && matchMedia('(display-mode: standalone)').matches) $('inst-note').textContent = 'Die App läuft bereits als installierte App.';
+
+/* ---------- Diktat (Spracherkennung des Browsers) ---------- */
+/* Auf iPhone und iPad hängt die Spracherkennung des Browsers. Dort diktiert die Tastatur zuverlässig. */
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SR = IOS ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+let rec = null, recOn = false, recEnd = null, recWatch = 0;
+function setupDictation(){
+  if(!SR && !IOS) return;
+  $('btn-mic').hidden = false; $('mic-hint').hidden = true;
+}
+function micState(on, msg){
+  recOn = on;
+  $('btn-mic').setAttribute('aria-pressed', String(on));
+  $('btn-mic').setAttribute('aria-label', on ? 'Diktat beenden' : 'Diktat starten');
+  $('partial').textContent = msg || '';
+}
+/* Ein Tipp = ein Satz: Die Erkennung endet nach einer Sprechpause von selbst.
+   Jeder Fehler wird unter dem Feld angezeigt. */
+function toggleMic(){
+  if(IOS){
+    $('f-text').focus();
+    micState(false, 'Auf iPhone und iPad bitte das Mikrofon unten an der Tastatur antippen und sprechen.');
+    return;
+  }
+  if(!SR) return;
+  if(recOn && rec){
+    /* Zweiter Tipp beendet immer, auch wenn der Browser nicht antwortet */
+    const end = recEnd, r = rec;
+    try{ r.stop(); }catch(e){}
+    setTimeout(() => { if(end && end(true)){ try{ r.abort(); }catch(e){} } }, 1500);
+    return;
+  }
+  const field = $('f-text'), base = field.value.replace(/\s+$/, '');
+  const MSG = {
+    'not-allowed':'Das Mikrofon ist für diese Seite gesperrt. Bitte in den Website-Einstellungen des Browsers erlauben.',
+    'service-not-allowed':'Die Spracherkennung ist auf diesem Gerät oder in diesem Browser abgeschaltet.',
+    'network':'Die Spracherkennung ist in diesem Browser nicht erreichbar. Sie braucht Internet und funktioniert am besten in Chrome.',
+    'audio-capture':'Es wurde kein Mikrofon gefunden.',
+    'language-not-supported':'Dieser Browser erkennt hier kein Deutsch.',
+    'no-speech':'Nichts gehört. Mikrofon antippen und noch einmal sprechen.'
+  };
+  let got = false, failed = '', done = false, started = false;
+  const finish = forced => {
+    if(done) return false;
+    done = true;
+    clearTimeout(recWatch);
+    const soft = !failed || failed === 'aborted' || failed === 'no-speech';
+    micState(false, forced === true || failed === 'aborted' ? '' : failed ? MSG[failed] || 'Diktat nicht möglich (' + failed + ').' : got ? '' : MSG['no-speech']);
+    if(!soft) $('mic-hint').hidden = false;
+    return true;
+  };
+  recEnd = finish;
+  try{
+    rec = new SR();
+    rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onstart = () => { started = true; if(!done) micState(true, 'Ich höre zu … bitte sprechen.'); };
+    rec.onresult = ev => {
+      const said = Array.from(ev.results).map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      if(!said) return;
+      got = true;
+      field.value = base ? base + ' ' + said : said;
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+    };
+    rec.onerror = ev => { failed = ev.error || 'unbekannt'; if(failed !== 'no-speech') finish(); };
+    rec.onend = () => finish();
+    rec.start();
+    micState(true, 'Mikrofon wird gestartet …');
+    clearTimeout(recWatch);
+    recWatch = setTimeout(() => { if(!done && !started) micState(true, 'Das Mikrofon reagiert noch nicht. Fragt der Browser nach dem Mikrofon, bitte erlauben. Sonst noch einmal antippen, um abzubrechen.'); }, 6000);
+  }catch(e){
+    failed = 'start'; done = true;
+    micState(false, 'Das Diktat ließ sich nicht starten.');
+    $('mic-hint').hidden = false;
+  }
+}
+
+/* ---------- Start ---------- */
+function start(){
+  const last = lsGet(LAST_USER);
+  if(last) KEY = 'wochenbericht.v2.' + last;
+  load();
+  dropRedundantDurs();
+  dataFileId = store.dataFileId || null;
+  /* Nach der automatischen Anmeldung dieselbe Woche, denselben Tag und Filter zeigen wie davor */
+  try{
+    const v = JSON.parse(ssGet(VIEW) || 'null'); ssSet(VIEW, null);
+    if(v && Date.now() - v.at < 120000){
+      if(validDate(String(v.weekStart))) weekStart = mondayOf(v.weekStart);
+      if(['all','b','p','f'].includes(v.filter)) filter = v.filter;
+      if(validDate(String(v.date))) draft.date = v.date;
+      if(v.area === 'b' || v.area === 'p') draft.area = v.area;
+    }
+  }catch(e){}
+  fillFields(); renderAll();
+
+  $('btn-prev').onclick = () => { weekStart = addDays(weekStart, -7); renderWeek(); renderList(); };
+  $('btn-next').onclick = () => { weekStart = addDays(weekStart, 7); renderWeek(); renderList(); };
+  $('btn-today').onclick = () => { weekStart = mondayOf(today()); renderWeek(); renderList(); };
+  $('seg-area').onclick = ev => { const a = ev.target.dataset.area; if(!a || a === draft.area) return; draft.area = a; draft.cat = null; closeCat(); renderChips(); };
+  $('btn-trip').onclick = () => { draft.trip = !formTrip(); renderTrip(); };
+  $('f-time').addEventListener('input', renderEnd);
+  $('f-end').addEventListener('input', () => setDurMode($('f-end').value ? 'end' : ''));
+  $('f-dur').addEventListener('input', () => setDurMode($('f-dur').value.trim() ? 'dur' : ''));
+  $('f-text').addEventListener('input', () => { renderTrip(); renderSave(); if(!$('form-err').hidden) formError(''); });
+  $('seg-filter').onclick = ev => { const f = ev.target.dataset.filter; if(!f) return; filter = f; renderList(); };
+  $('btn-cat-edit').onclick = () => { closeCat(); closeTpl(); catEdit = !catEdit; if(catEdit) tplEdit = false; renderTpl(); renderChips(); };
+  $('btn-newcat-no').onclick = () => { closeCat(); renderChips(); };
+  $('btn-newcat-ok').onclick = addCat;
+  $('btn-tpl-edit').onclick = () => { closeCat(); closeTpl(); tplEdit = !tplEdit; if(tplEdit) catEdit = false; renderTpl(); renderChips(); };
+  $('btn-newtpl-no').onclick = () => closeTpl();
+  $('btn-newtpl-ok').onclick = addTpl;
+  sortable($('chips'), () => [...store.cats[draft.area]], names => { store.cats[draft.area] = names; store.catsUpdated = Date.now(); persist(); });
+  sortable($('tpl-chips'), () => templates().map(t => t.text), names => { const l = templates(); setTemplates(names.map(n => l.find(t => t.text === n))); });
+  $('f-newtpl').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addTpl(); } };
+  $('f-newcat').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); addCat(); } };
+  $('btn-save').onclick = saveEntry;
+  $('btn-cancel').onclick = cancelEdit;
+  $('btn-mic').onclick = toggleMic;
+  $('btn-sample-off').onclick = () => { store.samplesDismissed = true; cache(); renderList(); };
+  $('btn-copy').onclick = copyReport;
+  $('btn-pdf').hidden = false; $('btn-pdf').onclick = savePdf;
+  $('btn-backup').hidden = false; $('btn-backup').onclick = saveBackup;
+  $('pdf-note').textContent = 'Das PDF enthält die oben gewählte Woche und den gewählten Filter.';
+  $('btn-preview').onclick = openPreview;
+  $('btn-month').onclick = () => openMonth();
+  $('btn-xlsx').onclick = openXlsx;
+  $('dlg-close').onclick = closeDlg;
+  $('dlg').onclick = ev => { if(ev.target === $('dlg')) closeDlg(); };
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && !$('dlg').hidden) closeDlg(); });
+  $('pv-close').onclick = closePreview;
+  $('pv-mail').onclick = sharePdf;
+  $('pv-save').hidden = false; $('pv-save').onclick = savePvBlob;
+  $('mb-save').onclick = savePvBlob;
+  $('mb-copy').onclick = copyMail;
+  $('mb-share').onclick = shareNow;
+  $('mb-drive').onclick = pdfToDrive;
+  $('btn-restore').onclick = () => $('f-restore').click();
+  $('f-restore').onchange = ev => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if(f) restoreBackup(f); };
+  $('btn-gear').onclick = openProfile;
+  $('btn-help').onclick = openHelp;
+  $('hp-close').onclick = closeHelp;
+  addEventListener('popstate', helpBack);
+  $('hp-q').addEventListener('input', () => { if(helpAt != null) helpUp(); else helpHome(); });
+  $('hp-q').addEventListener('keydown', ev => { if(ev.key === 'Enter'){ ev.preventDefault(); $('hp-q').blur(); } });
+  $('btn-prof-cancel').onclick = closeProfile;
+  $('btn-prof-save').onclick = saveProfile;
+  $('sheet').onclick = ev => { if(ev.target === $('sheet')) closeProfile(); };
+  document.addEventListener('keydown', ev => {
+    if(ev.key !== 'Escape') return;
+    if(!$('help').hidden){ ev.preventDefault(); return closeHelp(); }
+    if(!$('pv').hidden) closePreview(); else if(!$('sheet').hidden) closeProfile();
+  });
+  $('btn-login').onclick = () => signIn(false);
+  $('btn-logout').onclick = signOut;
+  $('btn-switch').onclick = () => signIn(true);
+  $('btn-other').onclick = () => signIn(true);
+  $('btn-sync').onclick = syncFromGesture;
+  $('sync-chip').onclick = syncFromGesture;
+  $('btn-install').onclick = installApp;
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') return; if(hasToken()) scheduleSync(200); else autoLogin(); });
+  addEventListener('online', () => { if(hasToken() && store.dirty) scheduleSync(200); });
+
+  /* Auf- und Zuklappen: Bildschirmmaße kommen teils erst nach dem Ereignis an */
+  const refit = () => { fitScreen(); fitList(); };
+  addEventListener('resize', () => { refit(); setTimeout(refit, 300); });
+  if(screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(refit, 300));
+  addEventListener('pageshow', refit);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) refit(); });
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitList);
+  setupDictation();
+  const back = configured && readAuthReturn();
+  if(!back && configured && restoreToken()){ renderLogin(); sync(); }
+  initAuth();
+  if(!back && !hasToken()) autoLogin();
+  $('ver-text').textContent = 'Version ' + APP_VERSION.replace('wb-', '');
+  $('btn-update').onclick = () => checkVersion(true);
+  checkVersion(false);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkVersion(false); });
+}
+
+/* PDF zusätzlich in Drive ablegen (Unterordner „Berichte“) */
+let reportsFolderId = null;
+async function pdfToDrive(){
+  if(!pvBlob || !pvWeek) return;
+  if(!hasToken()){ signIn(false); $('mb-note').textContent = 'Bitte anmelden und dann erneut tippen.'; return; }
+  const btn = $('mb-drive');
+  btn.disabled = true; btn.textContent = 'Lege ab …';
+  try{
+    const parent = await ensureFolder();
+    if(!reportsFolderId){
+      const f = await findOne("name = 'Berichte' and mimeType = 'application/vnd.google-apps.folder' and " + q(parent) + ' in parents and trashed = false');
+      reportsFolderId = f ? f.id : await createFolder('Berichte', parent);
+    }
+    const d = new Date();
+    const m = multipart({name:'Wochenbericht_' + pvWeek.year + '-KW' + pad(pvWeek.week) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.pdf',
+      parents:[reportsFolderId], mimeType:'application/pdf'}, new Blob([pvBlob], {type:'application/pdf'}));
+    const res = await (await api(UPLOAD + '/files?uploadType=multipart&fields=id,webViewLink', {method:'POST', headers:{'Content-Type':m.type}, body:m.body})).json();
+    const url = res.webViewLink || 'https://drive.google.com/file/d/' + encodeURIComponent(res.id) + '/view';
+    const a = $('mb-drivelink'); a.href = url; a.hidden = false;
+    btn.textContent = 'In Drive abgelegt ✓';
+    $('mb-note').textContent = 'Liegt in Drive unter Wochenbericht (App) › Berichte.';
+  }catch(e){
+    btn.disabled = false; btn.textContent = 'PDF zusätzlich in Drive ablegen';
+    $('mb-note').textContent = e && e.code === 'auth' ? 'Bitte erneut anmelden und dann noch einmal tippen.' : 'Ablegen hat nicht geklappt. Bitte noch einmal tippen.';
+  }
+}
+
+start();
+</script>
+</body>
+</html>
