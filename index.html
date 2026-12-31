@@ -157,7 +157,7 @@ button{cursor:pointer}
 .areas .seg{flex:1}
 .areas .seg button{flex:1;min-height:48px;font:600 17px/1 var(--display);color:color-mix(in srgb,var(--area) 88%,#000);background:color-mix(in srgb,var(--area) 17%,var(--surface))}
 .areas .seg button[aria-pressed="true"]{color:var(--on-area);background:var(--area)}
-.areas .trip{min-height:56px;padding:0 20px;font:600 17px/1 var(--display)}
+.areas .trip{min-height:48px;padding:0 20px;font:600 17px/1 var(--display)}
 @media (max-width:560px){.when{grid-template-columns:repeat(3,1fr);gap:10px 8px}.when .field:first-child{grid-column:1/-1}#form .when input{padding-inline:9px}.sec{padding:12px 12px 14px}.areas .trip{padding:0 14px}}
 @media (max-width:400px){.when input[type=time]::-webkit-calendar-picker-indicator{display:none}}
 .seg{display:inline-flex;gap:4px;border-radius:14px;padding:4px;background:#e6eaf1}
@@ -319,7 +319,7 @@ button{cursor:pointer}
     </div>
     <span class="count" id="count"></span>
   </div>
-  <style>.trip{border-radius:14px;background:var(--tint);color:var(--tint-ink)}.trip[aria-pressed="true"]{background:var(--ink);color:var(--surface)}#work{padding:0;background:none;box-shadow:none;border-radius:0;font-variant-numeric:tabular-nums}#work table{display:block;margin-bottom:8px}#work tbody,#work table{border:0}#work table{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#work tr{display:flex;flex-direction:column;background:var(--surface);border-radius:16px;padding:11px 14px;min-width:0}#work tr:first-child{display:none}#work td{padding:0;font-size:14px;color:var(--muted)}#work td.n{font:700 21px/1.3 var(--display);letter-spacing:-.02em;color:var(--accent);white-space:nowrap}#work tr:nth-child(4) td.n{color:var(--private)}#work td.n:last-child{font:500 14px/1.4 var(--body);letter-spacing:0;color:var(--muted)}#work td.n:last-child::before{content:"Ø "}#work tr:nth-child(4) td.n:last-child{display:none}@media (max-width:480px){#work table{gap:6px}#work tr{padding:9px 9px;border-radius:14px}#work td,#work td.n:last-child{font-size:12.5px}#work td.n{font-size:17px}}</style>
+  <style>.trip{border-radius:11px;align-self:center;background:var(--tint);color:var(--tint-ink)}.trip[aria-pressed="true"]{background:var(--ink);color:var(--surface)}#work{padding:0;background:none;box-shadow:none;border-radius:0;font-variant-numeric:tabular-nums}#work table{display:block;margin-bottom:8px}#work tbody,#work table{border:0}#work table{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#work tr{display:flex;flex-direction:column;background:var(--surface);border-radius:16px;padding:11px 14px;min-width:0}#work tr:first-child{display:none}#work td{padding:0;font-size:14px;color:var(--muted)}#work td.n{font:700 21px/1.3 var(--display);letter-spacing:-.02em;color:var(--accent);white-space:nowrap}#work tr:nth-child(4) td.n{color:var(--private)}#work td.n:last-child{font:500 14px/1.4 var(--body);letter-spacing:0;color:var(--muted)}#work td.n:last-child::before{content:"Ø "}#work tr:nth-child(4) td.n:last-child{display:none}@media (max-width:480px){#work table{gap:6px}#work tr{padding:9px 9px;border-radius:14px}#work td,#work td.n:last-child{font-size:12.5px}#work td.n{font-size:17px}}</style>
   <div class="card" id="work" hidden></div>
   <div class="sample" id="sample-banner" hidden>
     <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
@@ -2405,7 +2405,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-32';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-33';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
