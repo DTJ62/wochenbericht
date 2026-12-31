@@ -155,8 +155,8 @@ button{cursor:pointer}
 .when input{font-weight:600;font-variant-numeric:tabular-nums}
 .areas{display:flex;gap:10px;margin-bottom:14px}
 .areas .seg{flex:1}
-.areas .seg button{flex:1;min-height:48px;font:600 17px/1 var(--display);color:var(--area)}
-.areas .seg button[aria-pressed="true"]{color:var(--on-area)}
+.areas .seg button{flex:1;min-height:48px;font:600 17px/1 var(--display);color:color-mix(in srgb,var(--area) 88%,#000);background:color-mix(in srgb,var(--area) 17%,var(--surface))}
+.areas .seg button[aria-pressed="true"]{color:var(--on-area);background:var(--area)}
 .areas .trip{min-height:56px;padding:0 20px;font:600 17px/1 var(--display)}
 @media (max-width:560px){.when{grid-template-columns:repeat(3,1fr);gap:10px 8px}.when .field:first-child{grid-column:1/-1}#form .when input{padding-inline:9px}.sec{padding:12px 12px 14px}.areas .trip{padding:0 14px}}
 @media (max-width:400px){.when input[type=time]::-webkit-calendar-picker-indicator{display:none}}
@@ -168,6 +168,7 @@ button{cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid transparent;background:color-mix(in srgb,var(--area,var(--accent)) 14%,var(--surface));color:var(--ink);border-radius:12px;padding:8px 14px;min-height:42px;font-size:15px;font-weight:500}
 .chip.tpl{background:#e9ecf2;text-align:left}
+.chip.tpl[data-area]:not(.lift){background:color-mix(in srgb,var(--area) 17%,var(--surface))}
 .chip.tpl[data-area]:not(.del)::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--area);margin-right:8px}
 .chip[aria-pressed="true"]{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
 .chip.ghost{border:1px dashed var(--muted);background:none;color:var(--muted)}
@@ -673,8 +674,8 @@ function templates(){
   }).filter(Boolean).slice(0, 40);
 }
 /* Knopf im Bearbeiten-Modus: Text öffnet zum Ändern, nur das × löscht */
-function editChip(cls, name, on, edit, remove){
-  return el('span', {class:'chip del' + cls + (on ? ' on' : '')},
+function editChip(cls, name, on, edit, remove, area){
+  return el('span', {class:'chip del' + cls + (on ? ' on' : ''), 'data-area':area},
     el('button', {type:'button', class:'lbl', 'aria-label':name + ' ändern', onclick:edit}, name),
     el('button', {type:'button', class:'x', 'aria-label':name + ' löschen', onclick:remove}, el('span', {'aria-hidden':'true'}, '×')));
 }
@@ -726,7 +727,7 @@ function renderTpl(){
   const list = templates();
   const box = $('tpl-chips');
   box.replaceChildren(...list.map((t, i) => tplEdit
-    ? editChip(' tpl', t.text, tplEd && tplEd.text === t.text, () => openTpl(t), () => removeTpl(i))
+    ? editChip(' tpl', t.text, tplEd && tplEd.text === t.text, () => openTpl(t), () => removeTpl(i), t.area)
     : el('button', {type:'button', class:'chip tpl', 'data-area':t.area, onclick:() => applyTpl(t)}, t.text)));
   if(!tplEdit) box.append(el('button', {type:'button', class:'chip ghost', id:'btn-newtpl', onclick:showTplRow}, '+ Neu'));
   $('btn-tpl-edit').textContent = tplEdit ? 'Fertig' : 'Vorlagen bearbeiten';
@@ -2404,7 +2405,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-31';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-32';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
