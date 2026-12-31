@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wochenbericht</title>
-<meta name="theme-color" content="#0f6b78">
+<meta name="theme-color" content="#16204a">
 <meta name="description" content="Wochenbericht: berufliche und private Tätigkeiten erfassen, Bericht als PDF, Sicherung in Google Drive.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -12,16 +12,18 @@
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* Layout: eine Spalte, max. 720px. Petrol = beruflich, Pflaume = privat; die Farbe trägt den Bereich durch Formular, Liste und PDF. */
-:root{--bg:#eef1f2;--surface:#ffffff;--ink:#16262b;--muted:#5c6f75;--line:#d5dcde;--accent:#0f6b78;--private:#8a4b7a;--on-area:#ffffff;--danger:#b3362b;
---display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans","Segoe UI",system-ui,-apple-system,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1719;--surface:#18252a;--ink:#e6eef0;--muted:#93a6ac;--line:#2b3b40;--accent:#4fb6c4;--private:#cf93c0;--on-area:#08191c;--danger:#ef8a7f}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1719;--surface:#18252a;--ink:#e6eef0;--muted:#93a6ac;--line:#2b3b40;--accent:#4fb6c4;--private:#cf93c0;--on-area:#08191c;--danger:#ef8a7f}
+/* Gestaltung: Terminkalender mit Fahrplan-Ziffern. Die Farben haben feste Aufgaben:
+   Blau = beruflich, Grün = privat, Gelb = heute, Tinte (--night) = die Woche. Eingabe hell auf hell, Woche auf Tinte mit Tagesblättern. */
+:root{--bg:#eaeef9;--surface:#ffffff;--ink:#16204a;--muted:#56608a;--line:#cdd5ec;--accent:#2450d8;--private:#0c7a50;--on-area:#ffffff;--danger:#c02a2a;
+--night:#16204a;--night-ink:#ffffff;--night-muted:#b9c4ec;--night-line:#414d85;--sun:#ffc933;--sun-ink:#16204a;--day:#dbe3fb;--day-ink:#16204a;
+--display:"Barlow Semi Condensed","Barlow","Segoe UI",system-ui,sans-serif;--body:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1226;--surface:#192145;--ink:#eceffb;--muted:#a3add0;--line:#333e6e;--accent:#8fabff;--private:#6fd3a0;--on-area:#0d1226;--danger:#ff9d94;--night:#070b1c;--night-line:#2b3563;--day:#2b3870;--day-ink:#eceffb}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1226;--surface:#192145;--ink:#eceffb;--muted:#a3add0;--line:#333e6e;--accent:#8fabff;--private:#6fd3a0;--on-area:#0d1226;--danger:#ff9d94;--night:#070b1c;--night-line:#2b3563;--day:#2b3870;--day-ink:#eceffb}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.4 var(--body)}
 main{max-width:720px;margin:0 auto;padding:0 16px 96px;display:flex;flex-direction:column;gap:20px}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -29,11 +31,11 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 [data-area="b"]{--area:var(--accent)}
 [data-area="p"]{--area:var(--private)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:500}
 .btn.primary{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
 .btn:disabled{opacity:.4;cursor:not-allowed}
-.note{color:var(--muted);font-size:14px;margin:0}
+.note{color:var(--muted);font-size:15px;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -41,60 +43,32 @@ button{cursor:pointer}
 
 <style>
 .top{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto;padding:14px 16px 6px}
-.brand{font:700 22px/1.1 var(--display);letter-spacing:-.01em;margin:0;flex:1}
-.sync{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;min-height:36px;font-size:13px;color:var(--muted);min-width:0;flex:0 1 auto}
+.hero{background:var(--night);color:var(--night-ink);margin-bottom:18px}
+.hero :focus-visible,.weekzone :focus-visible{outline-color:var(--sun)}
+.brand{font:700 25px/1.1 var(--display);margin:0;flex:1}
+.sync{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:6px 4px;min-height:36px;font-size:14px;color:var(--night-muted);min-width:0;flex:0 1 auto}
 .top .brand{flex:1 0 auto}
-@media (max-width:480px){.brand{font-size:19px}.top{gap:8px}}
+@media (max-width:480px){.brand{font-size:23px}.top{gap:8px}}
 .sync span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sync .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-.sync[data-s="ok"] .dot{background:#2f8f5b}
-.sync[data-s="busy"] .dot{background:var(--accent);animation:pulse 1s ease-in-out infinite alternate}
-.sync[data-s="err"]{border-color:var(--danger);color:var(--danger)}
-.sync[data-s="err"] .dot{background:var(--danger)}
+.sync[data-s="ok"] .dot{background:#4fd08c}
+.sync[data-s="busy"] .dot{background:var(--sun);animation:pulse 1s ease-in-out infinite alternate}
+.sync[data-s="err"]{background:var(--sun);color:var(--sun-ink);font-weight:600;border-radius:10px;padding:6px 12px}
+.sync[data-s="err"] .dot{background:var(--sun-ink)}
 @keyframes pulse{to{opacity:.25}}
-.gear{order:3;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ink);flex:none}
+.gear,.help{order:3;width:46px;height:46px;border-radius:12px;border:1px solid var(--night-line);background:transparent;color:var(--night-ink);display:grid;place-items:center;flex:none;padding:0}
+.help{font:700 24px/1 var(--display)}
 .top .sync{order:2}
-/* Zwei Farbwelten für die Orientierung: Eingabe und Wochensummen kühl (Petrol), Tagesliste warm (Sand). Gefärbt sind die Flächen, auf denen der Text steht. */
-:root{--in:#d3e8ec;--form:#bcdae0;--sec:#f4fafb;--in-line:#9fc3ca;--in-field:#ffffff;--li:#f3e3b4;--li-card:#fff6dc;--day:#6b4e14;--day-ink:#fff6dc;--li-line:#d6c283;--zone-muted:#4a5c62}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--in:#163a42;--form:#1f4d58;--sec:#12292f;--in-line:#2c5c67;--in-field:#0f1719;--li:#262010;--li-card:#332b17;--day:#d3b158;--day-ink:#231a06;--li-line:#5a4c26;--zone-muted:#b3c3c8}}
-:root[data-theme="dark"]{--in:#163a42;--form:#1f4d58;--sec:#12292f;--in-line:#2c5c67;--in-field:#0f1719;--li:#262010;--li-card:#332b17;--day:#d3b158;--day-ink:#231a06;--li-line:#5a4c26;--zone-muted:#b3c3c8}
-#form.card,#work.card{background:var(--in);border-color:var(--in-line);--muted:var(--zone-muted);--line:var(--in-line)}
-/* Eingabe: Kopfzeile und darunter je Funktion ein eigener Block */
-#form.card{background:var(--form);padding:0 12px 12px;gap:10px;overflow:clip}
-#form-title{margin:0 -12px 2px;padding:11px 16px;background:var(--accent);color:var(--on-area)}
-.sec{background:var(--sec);border:1px solid var(--in-line);border-radius:12px;padding:12px 14px}
-.sec h3{margin:0;font:700 16px/1.25 var(--display);color:var(--accent)}
-.sec h3 label{font:inherit;color:inherit}
-.sec-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px}
-.sec-head .row{flex:0 1 auto;flex-wrap:nowrap}
-.sec>h3{margin-bottom:10px}
-.sec-date{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
-.sec-date>h3{margin:0}
-#form .sec-date input{border:1px solid var(--line);border-radius:10px;background:var(--in-field);padding:10px 12px;min-height:47px;width:170px;font-weight:600}
-#f-day{font-weight:600}
-#f-day.other{background:var(--day);color:var(--day-ink);border-radius:999px;padding:4px 12px}
-@media (max-width:480px){#form.card{padding:0 8px 8px;gap:8px}#form-title{margin:0 -8px 2px;padding:11px 14px}.sec{padding:11px 12px}.sec-date{gap:8px 10px}#form .sec-date input{width:158px}.sec-head .row{width:100%;justify-content:space-between}}
-#form .field input:not(:disabled),#form .field textarea,#form #f-newcat,#form #f-newtpl,#form .chip:not([aria-pressed="true"]):not(.ghost):not(.lift){background:var(--in-field)}
-main #list{background:var(--li);border-color:var(--li-line);--muted:var(--zone-muted);--line:var(--li-line)}
-/* Jeder Tag ist ein eigener Block: dunkle Kopfzeile, danach ein Streifen in der Seitenfarbe als Lücke zum nächsten Tag */
-#list .day h3{background:var(--day);color:var(--day-ink);border-bottom:0;margin-bottom:10px;padding:11px 14px;font-size:17px}
-#list .day h3 .d,#list .day h3 .linkbtn{color:inherit}
-#list .day h3 .now{background:var(--day-ink);border-color:var(--day-ink);color:var(--day);font-weight:700}
-main #list{gap:0}
-@media (max-width:389px){#list .day h3{font-size:14px;padding:11px 10px;gap:5px}}
-#list .day:not(:last-child)::after{content:"";display:block;height:14px;margin:12px -12px 0;background:var(--bg);border:solid var(--li-line);border-width:1px 0 0}
-#list .entry{background:var(--li-card);border-color:var(--li-line) var(--li-line) var(--li-line) var(--area)}
-.week .range,.count,.sample{color:var(--muted)}
-.help{order:3;width:42px;height:42px;border-radius:50%;border:1px solid var(--accent);background:var(--accent);color:var(--on-area);display:grid;place-items:center;flex:none;font:700 21px/1 var(--display);padding:0}
 /* Schmale Handys: Sicherungsanzeige unter den Namen, damit neben ? und Zahnrad nichts abgeschnitten wird */
 @media (max-width:480px){
   .top{display:grid;grid-template-columns:1fr auto auto;column-gap:8px;row-gap:0;align-items:center}
   .top .brand{grid-area:1/1}
-  .top .sync{grid-area:2/1;justify-self:start;max-width:100%;border:0;background:none;padding:2px 0;min-height:30px}
+  .top .sync{grid-area:2/1;justify-self:start;max-width:100%}.top .sync:not([data-s="err"]){padding:2px 0;min-height:28px}
   .help{grid-area:1/2/3/3}
   .gear{grid-area:1/3/3/4}
 }
 </style>
+<div class="hero">
 <header class="top">
   <h1 class="brand">Wochenbericht</h1>
   <button class="help" id="btn-help" type="button" aria-label="Hilfe" title="Hilfe">?</button>
@@ -103,6 +77,33 @@ main #list{gap:0}
   </button>
   <button class="sync" id="sync-chip" type="button" data-s="busy" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="sync-text">Verbinde mit Drive …</span></button>
 </header>
+<style>
+.week{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;max-width:720px;margin:0 auto;padding:8px 16px 18px}
+.week .wk{grid-column:2;display:flex;align-items:center;gap:10px}
+.week .nav,.week .today{height:58px;border-radius:14px;border:1px solid var(--night-line);background:color-mix(in srgb,var(--night-ink) 9%,transparent);color:var(--night-ink)}
+.week .nav{width:58px;display:grid;place-items:center;flex:none;padding:0}
+.week .nav svg{width:30px;height:30px}
+.week .label{width:168px;text-align:center;white-space:nowrap}
+.week .kw{font:700 27px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.week .range{font-size:15px;color:var(--night-muted);font-variant-numeric:tabular-nums}
+.week .today{min-width:86px;padding:0 16px;justify-self:end;font:700 20px/1 var(--display)}
+.week .today:disabled{opacity:1;color:var(--night-muted);background:none}
+.week .today:not(:disabled){background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+@media (max-width:520px){.week{grid-template-columns:1fr auto;gap:6px;padding:8px 16px 16px}.week .wk{grid-column:1;gap:4px}.week .label{flex:1;width:auto;min-width:122px}.week .kw{font-size:23px}.week .range{font-size:14px}.week .nav,.week .today{height:54px}.week .nav{width:50px}.week .today{min-width:62px;padding:0 8px;font-size:18px}}
+@media (max-width:359px){.week{gap:4px;padding-inline:12px}.week .wk{gap:2px}.week .nav{width:46px}}
+</style>
+<section class="week" aria-label="Woche wählen">
+  <div class="wk">
+  <button class="nav" id="btn-prev" type="button" aria-label="Vorherige Woche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="label" aria-live="polite">
+    <div class="kw" id="kw"></div>
+    <div class="range" id="range"></div>
+  </div>
+  <button class="nav" id="btn-next" type="button" aria-label="Nächste Woche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <button class="btn today" id="btn-today" type="button">Heute</button>
+</section>
+</div>
 
 <main>
 
@@ -129,46 +130,43 @@ main #list{gap:0}
   </div>
 </section>
 
-<style>
-.week{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
-.week .wk{grid-column:2;display:flex;align-items:center;gap:10px}
-.week .nav{width:56px;height:56px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--accent);display:grid;place-items:center;flex:none;padding:0}
-.week .nav svg{width:28px;height:28px}
-.week .label{width:148px;text-align:center;white-space:nowrap}
-.week .kw{font:700 20px/1.15 var(--display);font-variant-numeric:tabular-nums}
-.week .range{font-size:14px;font-variant-numeric:tabular-nums}
-.week .today{min-height:44px;padding:0 12px;justify-self:end}
-@media (max-width:480px){.week{grid-template-columns:auto 1fr}.week .wk{grid-column:1;gap:4px}.week .label{width:138px}.week .nav{width:50px;height:50px}.week .today{padding:0 10px}}
-@media (max-width:359px){.week{gap:4px}.week .wk{gap:2px}.week .label{width:134px}.week .nav{width:46px}.week .today{padding:0 8px}}
-</style>
-<section class="week" aria-label="Woche wählen">
-  <div class="wk">
-  <button class="nav" id="btn-prev" type="button" aria-label="Vorherige Woche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <div class="label" aria-live="polite">
-    <div class="kw" id="kw"></div>
-    <div class="range" id="range"></div>
-  </div>
-  <button class="nav" id="btn-next" type="button" aria-label="Nächste Woche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
-  <button class="btn today" id="btn-today" type="button">Heute</button>
-</section>
 
 <style>
-.form{display:flex;flex-direction:column;gap:14px}
-.form h2,.out h2{font:700 17px/1.2 var(--display);margin:0}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.out h2{font:700 21px/1.2 var(--display);margin:0}
+.form{display:flex;flex-direction:column;gap:12px}
+#form-title{font:700 26px/1.1 var(--display);margin:0 2px}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px}
+.sec h3{margin:0 0 12px;font:700 20px/1.2 var(--display)}
+.sec h3 label{font:inherit;color:inherit}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.sec-head h3{margin:0}
+#f-day{font-weight:600;color:var(--muted)}
+#f-day.other{background:var(--sun);color:var(--sun-ink);border-radius:8px;padding:2px 10px}
+.when{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:10px}
+#form .when .field{min-width:0}
+.when input{font-weight:600;font-variant-numeric:tabular-nums}
+.areas{display:flex;gap:10px;margin-bottom:14px}
+.areas .seg{flex:1}
+.areas .seg button{flex:1;min-height:52px;font:700 20px/1 var(--display);color:var(--area)}
+.areas .seg button[aria-pressed="true"]{color:var(--on-area)}
+.areas .trip{min-height:54px;padding:0 20px;font:700 20px/1 var(--display)}
+@media (max-width:560px){.when{grid-template-columns:repeat(3,1fr);gap:10px 8px}.when .field:first-child{grid-column:1/-1}#form .when input{padding-inline:9px}.sec{padding:12px 12px 14px}.areas .trip{padding:0 14px}}
+@media (max-width:400px){.when input[type=time]::-webkit-calendar-picker-indicator{display:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:9px 14px;min-height:42px;font-weight:500;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--area,var(--ink));color:var(--on-area,var(--surface))}
+.seg button[aria-pressed="true"]{background:var(--area,var(--ink));color:var(--on-area,var(--surface));font-weight:600}
 .seg.neutral button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 13px;min-height:38px;font-size:15px}
-.chip[aria-pressed="true"]{background:var(--area);border-color:var(--area);color:var(--on-area);font-weight:600}
-.chip.ghost{border-style:dashed;color:var(--muted)}
+.chip{border:1px solid transparent;background:color-mix(in srgb,var(--area,var(--accent)) 11%,var(--surface));color:var(--ink);border-radius:10px;padding:8px 13px;min-height:42px;font-size:16px;font-weight:500}
+.chip.tpl{background:var(--surface);border-color:var(--line);text-align:left}
+.chip.tpl[data-area]:not(.del)::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--area);margin-right:8px}
+.chip[aria-pressed="true"]{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
+.chip.ghost{border:1px dashed var(--muted);background:none;color:var(--muted)}
 .chip.del{display:inline-flex;align-items:stretch;padding:0}
 .chip.del button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.chip.del .lbl{padding:7px 4px 7px 13px;border-radius:999px 0 0 999px;text-align:left}
-.chip.del .x{width:38px;padding:0;display:grid;place-items:center;border-radius:999px}
+.chip.del .lbl{padding:7px 4px 7px 13px;border-radius:10px 0 0 10px;text-align:left}
+.chip.del .x{width:38px;padding:0;display:grid;place-items:center;border-radius:10px}
 .chip.del .x span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger);font-size:18px;font-weight:600;line-height:1}
 .chip.del .x:hover span{background:var(--danger);color:var(--surface)}
 .chip.del.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -177,35 +175,42 @@ main #list{gap:0}
 .linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
 .field input:disabled{background:transparent;border-style:dashed;color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1;cursor:not-allowed}
-.field label{font-size:13px;color:var(--muted);font-weight:500}
-.field input,.field textarea,#f-newcat,#f-newtpl{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;min-height:47px;width:100%}
+.field label{font-size:15px;color:var(--muted);font-weight:500}
+.field input,.field textarea,#f-newcat,#f-newtpl{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px;min-height:50px;width:100%}
 .textwrap{position:relative}
 .textwrap textarea{min-height:92px;resize:vertical;padding-right:56px;display:block}
-.mic{position:absolute;right:8px;bottom:8px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.mic{position:absolute;right:8px;bottom:8px;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--area);display:grid;place-items:center}
 .mic[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
 .partial{color:var(--muted);font-style:italic;font-size:14px;min-height:0}
 .err{color:var(--danger);font-size:14px;margin:0}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 .actions .primary{flex:1;min-width:180px}
+#btn-save{min-height:58px;border-radius:14px;font:700 21px/1 var(--display)}
+#btn-save:disabled{opacity:1;background:var(--line);color:var(--muted)}
 </style>
-<section class="card form" id="form" data-area="b" aria-labelledby="form-title">
+<section class="form" id="form" data-area="b" aria-labelledby="form-title">
   <h2 id="form-title">Neue Tätigkeit</h2>
 
-  <div class="sec sec-date">
-    <h3><label for="f-date">Datum</label></h3>
-    <input id="f-date" type="date">
-    <span id="f-day" aria-live="polite"></span>
+  <div class="sec">
+    <div class="sec-head"><h3>Wann?</h3><span id="f-day" aria-live="polite"></span></div>
+    <div class="when">
+      <div class="field"><label for="f-date">Datum</label><input id="f-date" type="date"></div>
+      <div class="field"><label for="f-time">Beginn</label><input id="f-time" type="time" step="300"></div>
+      <div class="field"><label for="f-end">Ende</label><input id="f-end" type="time" step="300"></div>
+      <div class="field"><label for="f-dur">Dauer</label><input id="f-dur" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" placeholder="auto" title="z. B. 1,5 oder 1:30 oder 90m" autocomplete="off"></div>
+    </div>
+    <p class="note" id="end-note" style="margin:8px 0 0" hidden></p>
   </div>
 
   <div class="sec">
-    <div class="sec-head"><h3>Bereich und Kategorie</h3>
-    <div class="row">
+    <h3>Bereich und Kategorie</h3>
+    <div class="areas">
     <div class="seg" id="seg-area" role="group" aria-label="Bereich">
       <button type="button" data-area="b" aria-pressed="true">Beruflich</button>
       <button type="button" data-area="p" aria-pressed="false">Privat</button>
     </div>
     <button class="chip trip" id="btn-trip" type="button" aria-pressed="false">Fahrt</button>
-    </div></div>
+    </div>
     <div class="chips" id="chips" role="group" aria-label="Schnellauswahl Kategorie"></div>
     <div class="row" id="newcat-row" hidden style="margin-top:8px">
       <input id="f-newcat" type="text" maxlength="30" placeholder="Name der Kategorie" aria-label="Neue Kategorie" style="flex:1;min-width:150px">
@@ -245,25 +250,6 @@ main #list{gap:0}
     </div>
   </div>
 
-  <div class="sec">
-    <h3>Uhrzeit und Dauer</h3>
-    <div class="row" style="align-items:flex-end">
-    <div class="field">
-      <label for="f-time">Beginn</label>
-      <input id="f-time" type="time" step="300">
-    </div>
-    <div class="field">
-      <label for="f-end">Ende</label>
-      <input id="f-end" type="time" step="300">
-    </div>
-    <div class="field">
-      <label for="f-dur">Dauer</label>
-      <input id="f-dur" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" placeholder="automatisch" title="z. B. 1,5 oder 1:30 oder 90m" autocomplete="off">
-    </div>
-    </div>
-    <p class="note" id="end-note" style="margin:8px 0 0" hidden></p>
-  </div>
-
   <p class="err" id="form-err" role="alert" hidden></p>
   <div class="actions">
     <button class="btn primary" id="btn-save" type="button">Eintrag speichern</button>
@@ -272,30 +258,42 @@ main #list{gap:0}
 </section>
 
 <style>
+.weekzone{background:var(--night);color:var(--night-ink);margin:10px -16px 0;padding:20px 16px 16px;border-radius:22px;display:flex;flex-direction:column;gap:12px}
+@media (max-width:759px){.weekzone{border-radius:0;padding:20px 12px 16px}}
+.weekzone h2{font:700 26px/1.1 var(--display);margin:0 2px}
+.weekzone .seg{border-color:var(--night-line);background:none}
+.weekzone .seg button{color:var(--night-muted);min-height:46px}
+.weekzone .seg button[aria-pressed="true"]{background:var(--night-ink);color:#16204a}
+.weekzone .count,.weekzone .sample,.weekzone .sample .linkbtn{color:var(--night-muted)}
+.weekzone #hints{color:#ffb9b1}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.count{font-size:14px;font-variant-numeric:tabular-nums}
-.sample{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
-#list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border:1px solid var(--line);border-radius:14px;padding:0 12px 12px;scroll-padding-top:46px;scrollbar-width:thin}
-#list>.day{flex:none}
+.count{font-size:15px;font-variant-numeric:tabular-nums}
+.sample{border:1px dashed var(--night-line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+#list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border-radius:14px;scroll-padding-top:52px;scrollbar-width:thin;scrollbar-color:var(--night-muted) transparent}
+#list>.day{flex:none;background:var(--surface);color:var(--ink);border-radius:14px;overflow:clip}
 /* Tageszeile bleibt oben im Fenster stehen, bis der nächste Tag sie ablöst */
-.day h3{display:flex;align-items:baseline;gap:8px;margin:0 -12px 8px;padding:9px 14px;font:700 15px/1.2 var(--display);position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--accent) 14%,var(--surface));border-bottom:1px solid var(--line)}
-.day h3 .d{color:var(--ink);font:400 14px var(--body);font-variant-numeric:tabular-nums}
-.day h3 .now{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 7px}
-.day .none{color:var(--muted);font-size:14px;padding:2px 0 0 14px;border-left:2px solid var(--line)}
-.entries{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
-.entry{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--area);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-.entry .txt{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
-.entry .tm{font-weight:600;font-variant-numeric:tabular-nums;margin-right:6px}
+.day h3{display:flex;align-items:center;gap:0 8px;margin:0;padding:7px 14px;min-height:50px;font:700 21px/1.1 var(--display);position:sticky;top:0;z-index:2;background:var(--day);color:var(--day-ink)}
+.day h3::before{content:attr(data-n);font-size:32px;line-height:1;font-variant-numeric:tabular-nums;min-width:40px}
+.day h3 .d{font:500 15px var(--body);font-variant-numeric:tabular-nums;opacity:.85}
+.day h3:has(.now){background:var(--sun);color:var(--sun-ink)}
+.day h3 .now{font:700 15px/1.3 var(--body);background:var(--sun-ink);color:var(--sun);border-radius:7px;padding:1px 8px}
+.day .none{color:var(--muted);font-size:15px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
+.entries{display:flex;flex-direction:column;list-style:none;margin:0;padding:0}
+.entry{--t:60px;position:relative;padding:11px 14px 9px calc(var(--t) + 38px);display:flex;flex-direction:column;gap:5px}
+.entries>li+li:not(.gap){border-top:1px solid var(--line)}
+.entry::before{content:"";position:absolute;left:calc(var(--t) + 20px);top:12px;bottom:12px;width:6px;border-radius:3px;background:var(--area)}
+.entry .txt{margin:0;font-weight:500;overflow-wrap:anywhere;white-space:pre-wrap}
+.entry .tm{position:absolute;left:14px;top:11px;width:var(--t);font:700 20px/1.2 var(--display);font-variant-numeric:tabular-nums;white-space:normal}
 .entry .dur.auto::after{content:" (auto)";opacity:.7}
-.chip.tpl{border-style:solid;font-size:14px}
-.entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.pill{color:var(--area);background:color-mix(in srgb,var(--area) 13%,transparent);border-radius:999px;padding:2px 9px;font-weight:600}
+.entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
+.pill{color:var(--area);background:color-mix(in srgb,var(--area) 13%,transparent);border-radius:7px;padding:1px 8px;font-weight:600}
 .entry .dur{font-variant-numeric:tabular-nums}
-.entry .tag{border:1px dashed var(--line);border-radius:999px;padding:1px 8px}
+.entry .tag{border:1px solid var(--line);border-radius:7px;padding:1px 8px}
 .entry .acts{margin-left:auto;display:flex;gap:12px}
-.entry .acts button{border:0;background:none;padding:4px 0;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.entry .acts button{border:0;background:none;padding:6px 0;font-size:15px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 </style>
-<section aria-labelledby="list-title" style="display:flex;flex-direction:column;gap:12px">
+<section class="weekzone" aria-labelledby="list-title">
+  <h2 id="list-title">Einträge der Woche</h2>
   <div class="listhead">
     <div class="seg neutral" id="seg-filter" role="group" aria-label="Anzeige filtern">
       <button type="button" data-filter="all" aria-pressed="true">Alle</button>
@@ -305,8 +303,7 @@ main #list{gap:0}
     </div>
     <span class="count" id="count"></span>
   </div>
-  <h2 id="list-title" hidden>Einträge der Woche</h2>
-  <style>.trip{border-radius:10px;min-height:44px;font-weight:500}.trip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}#work{padding:12px 16px;font-variant-numeric:tabular-nums}#work table{width:100%;border-collapse:collapse;margin-bottom:6px}#work th,#work td{text-align:left;padding:3px 0}#work th{font-size:13px;color:var(--muted);font-weight:500}#work .n{text-align:right;padding-left:10px;white-space:nowrap}#work td.n{font-weight:600}</style>
+  <style>.trip{border-radius:12px;background:var(--surface);border-color:var(--line)}.trip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}#work{padding:0 2px;background:none;border:0;border-radius:0;color:inherit;font-variant-numeric:tabular-nums}#work .note{color:var(--night-muted)}#work table{width:100%;border-collapse:collapse;margin-bottom:6px}#work th,#work td{text-align:left;padding:5px 0}#work tr+tr{border-top:1px solid var(--night-line)}#work th{font-size:15px;color:var(--night-muted);font-weight:500}#work .n{text-align:right;padding-left:10px;white-space:nowrap}#work td.n{font:700 20px/1.2 var(--display)}#work tr:nth-child(2) td{font-weight:600}#work tr:nth-child(2) td.n{font-size:28px}</style>
   <div class="card" id="work" hidden></div>
   <div class="sample" id="sample-banner" hidden>
     <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
@@ -497,15 +494,19 @@ main #list{gap:0}
 <style>
 .toast{z-index:30}
 .day h3>*{white-space:nowrap}
-@media (max-width:389px){.day h3{gap:6px;font-size:14px}.day h3 .d{font-size:13px}.day h3 .now{font-size:10px;padding:1px 5px;letter-spacing:.02em}}
-.day h3 .linkbtn{margin-left:auto;font:400 13px var(--body);padding:0 2px}
+@media (max-width:480px){.day h3{display:grid;grid-template-columns:auto auto auto 1fr;gap:0 8px}.day h3::before{grid-area:1/1/3/2;font-size:36px;min-width:40px}.day h3 .now{grid-area:1/3}.day h3 .d{grid-area:2/2/3/4;font-size:14px;line-height:1.2}.day h3 .linkbtn{grid-area:1/4/3/5}#work tr:nth-child(2) td.n{font-size:24px}#work .n{padding-left:8px}}
+@media (max-width:389px){.day h3{padding-inline:12px;font-size:19px}.day h3 .linkbtn{font-size:14px}.entry{--t:54px}.entry .tm{font-size:18px}.gap{padding-left:92px}#work tr:nth-child(2) td.n{font-size:23px}#work th{font-size:14px;white-space:nowrap}}
+.day h3 .linkbtn{margin-left:auto;font:500 15px var(--body);padding:6px 0;color:inherit}
 .none .linkbtn{display:block;padding:6px 0 0}
-.gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--danger);border-left:2px dashed var(--danger);margin-left:14px;padding:1px 0 1px 10px}
-.gap .linkbtn{color:inherit;font-size:13px;padding:2px 0}
-.cd-date{margin:0;padding:12px 14px;border-radius:10px;background:var(--day);color:var(--day-ink);font:700 19px/1.3 var(--display)}
+.gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--surface));padding:5px 14px 5px 98px}
+.gap .linkbtn{color:inherit;font-size:15px;font-weight:600;padding:4px 0}
+.cd-date{margin:0;padding:12px 14px;border-radius:12px;background:var(--sun);color:var(--sun-ink);font:700 23px/1.25 var(--display)}
 .cd-date small{display:block;font:400 15px var(--body)}
 .cd-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #dlg .actions[hidden]{display:none}
+#dlg .week{display:flex;justify-content:center;padding:0;gap:10px;margin:0}
+#dlg .week .label{flex:0 1 190px}
+#dlg .week .nav{color:var(--ink);background:var(--bg);border-color:var(--line);font:700 26px/1 var(--display);height:50px;width:50px}
 #dlg-body{display:flex;flex-direction:column;gap:12px}
 #dlg table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 #dlg th,#dlg td{text-align:left;padding:6px 0;border-bottom:1px solid var(--line);font-weight:inherit}
@@ -703,7 +704,7 @@ function renderTpl(){
   const box = $('tpl-chips');
   box.replaceChildren(...list.map((t, i) => tplEdit
     ? editChip(' tpl', t.text, tplEd && tplEd.text === t.text, () => openTpl(t), () => removeTpl(i))
-    : el('button', {type:'button', class:'chip tpl', onclick:() => applyTpl(t)}, t.text)));
+    : el('button', {type:'button', class:'chip tpl', 'data-area':t.area, onclick:() => applyTpl(t)}, t.text)));
   if(!tplEdit) box.append(el('button', {type:'button', class:'chip ghost', id:'btn-newtpl', onclick:showTplRow}, '+ Neu'));
   $('btn-tpl-edit').textContent = tplEdit ? 'Fertig' : 'Vorlagen bearbeiten';
   $('btn-tpl-edit').hidden = !tplEdit && !list.length;
@@ -1181,17 +1182,17 @@ function monthPdf(m){
   if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
   const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), P = store.profile || {}, n = m.rows.length;
   let y = 46;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(22, 38, 43); doc.text(pdfSafe('Monatsübersicht ' + m.name), 18, 24);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(92, 111, 117);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(22, 32, 74); doc.text(pdfSafe('Monatsübersicht ' + m.name), 18, 24);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(86, 96, 138);
   doc.text(pdfSafe([P.name, P.org].filter(Boolean).join('  |  ') || 'Wochenbericht'), 18, 31);
   const line = (cells, bold) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(22, 38, 43);
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(22, 32, 74);
     cells.forEach((c, i) => doc.text(pdfSafe(c), [18, 92, 120, 158, 192][i], y, i ? {align:'right'} : undefined));
-    doc.setDrawColor(213, 220, 222); doc.setLineWidth(0.3); doc.line(18, y + 2.8, 192, y + 2.8); y += 8.5;
+    doc.setDrawColor(205, 213, 236); doc.setLineWidth(0.3); doc.line(18, y + 2.8, 192, y + 2.8); y += 8.5;
   };
   line(['Woche','Arbeitstage','Arbeitszeit','Fahrzeit beruflich','Fahrzeit privat'], true);
   m.rows.forEach((r, i) => line(r, i >= n - 2));
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(92, 111, 117);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(86, 96, 138);
   doc.text(pdfSafe('Zeiten in Stunden:Minuten. Arbeitszeit ohne Fahrten. Als Arbeitstag zählt jeder Tag mit beruflichen Zeiten. Erstellt am ' + fmtLong(today()) + '.'), 18, y + 3);
   downloads.save({filename:'Monatsuebersicht_' + m.ym + '.pdf', data:doc.output('blob')}).then(() => toast('PDF gespeichert.'), saveError);
 }
@@ -1290,7 +1291,7 @@ function renderList(){
   list.replaceChildren();
   for(const d of w.days){
     const real = !w.sample, has = real && entriesOn(d.date).length > 0;
-    const head = el('h3', null, d.name, el('span', {class:'d', text:fmtShort(d.date) + d.date.slice(0, 4)}), d.date === t ? el('span', {class:'now', text:'Heute'}) : null,
+    const head = el('h3', {'data-n':String(+d.date.slice(8))}, d.name, el('span', {class:'d', text:fmtShort(d.date) + d.date.slice(0, 4)}), d.date === t ? el('span', {class:'now', text:'Heute'}) : null,
       has ? el('button', {type:'button', class:'linkbtn', onclick:() => openCopy(d.date)}, 'Tag kopieren') : null);
     const G = real && filter === 'all' ? dayGaps(d.entries, d.date) : [];
     const prev = real && !has ? store.entries.map(e => e.date).filter(x => x < d.date).sort().pop() : null;
@@ -1476,7 +1477,7 @@ function pdfSafe(s){
 function buildPdf(JsPDF, w, createdOn){
   const doc = new JsPDF({unit:'mm', format:'a4'});
   const W = 210, H = 297, M = 18, LEFT = 40, DURW = 22;
-  const INK = [22,38,43], MUTED = [92,111,117], LINE = [213,220,222], COL = {b:[15,107,120], p:[138,75,122]};
+  const INK = [22,32,74], MUTED = [86,96,138], LINE = [205,213,236], COL = {b:[36,80,216], p:[12,122,80]};
   const textW = W - 2*M - LEFT - DURW;
   let y = M;
   const need = h => { if(y + h > H - M - 8){ doc.addPage(); y = M; } };
@@ -2358,7 +2359,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-27';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-28';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
