@@ -224,7 +224,7 @@ button{cursor:pointer}
     </div>
     <div class="chips" id="chips" role="group" aria-label="Schnellauswahl Kategorie"></div>
     <div class="row" id="newcat-row" hidden style="margin-top:8px">
-      <input id="f-newcat" type="text" maxlength="30" placeholder="Name der Kategorie" aria-label="Neue Kategorie" style="flex:1;min-width:150px">
+      <input id="f-newcat" type="text" maxlength="30" placeholder="Neue Kategorie" aria-label="Neue Kategorie" style="flex:1;min-width:150px">
       <button class="btn" id="btn-newcat-ok" type="button">Hinzufügen</button>
       <button class="btn" id="btn-newcat-no" type="button" hidden>Abbrechen</button>
     </div>
@@ -334,6 +334,11 @@ button{cursor:pointer}
 .out textarea{width:100%;min-height:160px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:14px}
 .sep{border:0;border-top:1px solid var(--line);margin:4px 0}
 .warn{color:var(--danger)}
+@media (max-width:480px){
+  .out>.actions,.mailbox .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .out>.actions .btn,.mailbox .actions .btn{min-width:0;padding:8px 6px;font-size:15px;text-align:center;justify-content:center}
+  .out>.actions .primary,.mailbox .actions .primary{grid-column:1/-1}
+}
 </style>
 <section class="card out" aria-labelledby="out-title">
   <h2 id="out-title">Bericht ausgeben</h2>
@@ -385,11 +390,13 @@ button{cursor:pointer}
 .toast button{border:0;background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
 </style>
 <style>
-.sheet-bg{position:fixed;inset:0;background:rgba(10,20,24,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;z-index:20}
+.sheet-bg{position:fixed;inset:0;background:rgba(10,20,24,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;overscroll-behavior:contain;z-index:20}
 .sheet{background:var(--surface);color:var(--ink);border-radius:16px;width:100%;max-width:520px;padding:18px 16px;display:flex;flex-direction:column;gap:12px;margin:24px 0;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .sheet h2{font:700 19px/1.2 var(--display);margin:0}
 .sheet textarea{min-height:70px;resize:vertical}
-.sheet .row{gap:10px}
+.sheet .row{gap:10px;align-items:flex-end}
+@media (max-width:480px){#sheet .row{flex-direction:column;align-items:stretch}#sheet .row .field{max-width:none!important;flex:none}}
+@media (max-width:400px){.sheet-bg{padding:10px}.sheet{padding:16px 12px}}
 .sheet .chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px}
 .sheet .chk input{width:20px;height:20px;accent-color:var(--accent)}
 </style>
@@ -409,7 +416,7 @@ button{cursor:pointer}
       <div class="field"><label for="p-phone">Telefon</label><input id="p-phone" type="tel" maxlength="60" autocomplete="tel"></div>
       <div class="field"><label for="p-mail">E-Mail</label><input id="p-mail" type="email" maxlength="120" autocomplete="email"></div>
     </div>
-    <div class="field"><label for="p-rcpt">Empfänger für Berichte per E-Mail (optional)</label><input id="p-rcpt" type="text" inputmode="email" maxlength="300" placeholder="name@beispiel.de, weitere mit Komma"></div>
+    <div class="field"><label for="p-rcpt">Empfänger für Berichte per E-Mail (optional)</label><input id="p-rcpt" type="text" inputmode="email" maxlength="300" placeholder="name@beispiel.de, name2@…"></div>
     <div class="row">
       <div class="field"><label for="p-cc">Cc (optional)</label><input id="p-cc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
       <div class="field"><label for="p-bcc">Bcc (optional)</label><input id="p-bcc" type="text" inputmode="email" maxlength="300" placeholder="Adressen mit Komma trennen"></div>
@@ -471,7 +478,7 @@ button{cursor:pointer}
 <div class="hp-bg" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="hp-title">
   <div class="hp-bar"><div class="hp-in">
     <div class="hp-top"><h2 id="hp-title">Hilfe</h2><button class="hp-x" id="hp-close" type="button" aria-label="Hilfe schließen">×</button></div>
-    <input id="hp-q" type="search" placeholder="Suchen, z. B. Dauer oder Tag kopieren" aria-label="Hilfe durchsuchen" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+    <input id="hp-q" type="search" placeholder="Suchen, z. B. Dauer" aria-label="Hilfe durchsuchen" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
   </div></div>
   <div class="hp-body" id="hp-body" tabindex="-1"><div class="hp-in" id="hp-view" aria-live="polite"></div></div>
 </div>
@@ -529,6 +536,7 @@ button{cursor:pointer}
 #dlg th{font-size:12px;color:var(--muted)}
 #dlg td .note{font-size:12px}
 #dlg .n{text-align:right;padding-left:10px;white-space:nowrap}
+@media (max-width:400px){#dlg table{font-size:13px}#dlg .n{padding-left:6px}#dlg th.n{white-space:normal;vertical-align:bottom}}
 </style>
 <div class="sheet-bg" id="dlg" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
@@ -1089,6 +1097,16 @@ function renderDay(){
   $('f-day').textContent = ok ? dayName(d) + ', ' + relDay(d) : '';
   $('f-day').classList.toggle('other', ok && d !== today());
 }
+/* Tageswechsel bei offener App: „heute“, den markierten Tag und die laufende Woche nachführen */
+let dayShown = today();
+function newDay(){
+  const t = today();
+  if(t === dayShown) return;
+  const was = dayShown; dayShown = t;
+  if(!draft.editId && $('f-date').value === was && !$('f-text').value.trim()){ draft.date = t; $('f-date').value = t; }
+  if(weekStart === mondayOf(was)) weekStart = mondayOf(t);
+  renderDay(); renderWeek(); renderList();
+}
 function fillFields(){
   $('f-date').value = draft.date;
   renderDay();
@@ -1383,8 +1401,9 @@ function saveEntry(dateOk){
   if(showingSamples()) store.samplesDismissed = true;
   const now = Date.now();
   const old = draft.editId ? store.entries.find(x => x.id === draft.editId) : null;
-  if(old) Object.assign(old, cleanEntry({...old, trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, by, updated:now}));
-  else store.entries.push(cleanEntry({id:uid(), trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, by, created:now, updated:now}));
+  const neu = cleanEntry({...(old || {id:uid(), created:now}), trip:draft.trip, date:draft.date, time, area:draft.area, cat:draft.cat, text, dur, by, updated:now});
+  if(old) Object.assign(old, neu); else store.entries.push(neu);
+  if(filter !== 'all' && !(filter === 'f' ? isTrip(neu) : neu.area === filter)) filter = 'all';
   dropRedundantDurs();
   persist();
   weekStart = mondayOf(draft.date);
@@ -1492,9 +1511,18 @@ function copyReport(){
   try{ navigator.clipboard.writeText(text).then(() => toast('Bericht kopiert.'), fallback); }
   catch(e){ fallback(); }
 }
+/* Die PDF-Schrift kennt Westeuropäisch (Windows-1252). Anführungszeichen und Striche werden vereinfacht,
+   andere Buchstaben (z. B. č, ł) auf den Grundbuchstaben gebracht; nur was gar nicht darstellbar ist, entfällt. */
+const PDF_MORE = '\u20AC\u0160\u0161\u017D\u017E\u0152\u0153\u0178\u2122\u2030\u0192\u2020\u2021';
+const PDF_MAP = {'\u0142':'l', '\u0141':'L', '\u0111':'d', '\u0110':'D', '\u0131':'i', '\u2212':'-', '\u2010':'-', '\u2011':'-', '\u2192':'->', '\u2190':'<-', '\u2248':'ca. ', '\u2264':'<=', '\u2265':'>=', '\u2032':"'", '\u2033':'"', '\t':' ', '\u202F':' ', '\u2009':' '};
 function pdfSafe(s){
   return String(s).replace(/[\u2018\u2019\u201A]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"').replace(/[\u2013\u2014]/g, '-')
-    .replace(/\u2026/g, '...').replace(/\u00A0/g, ' ').replace(/\u2022/g, '-').replace(/[^\x0A\x20-\x7E\u00A1-\u00FF]/g, '');
+    .replace(/\u2026/g, '...').replace(/\u00A0/g, ' ').replace(/\u2022/g, '-').replace(/[^\x0A\x20-\x7E\u00A1-\u00FF]/gu, ch => {
+      if(PDF_MORE.includes(ch)) return ch;
+      if(ch in PDF_MAP) return PDF_MAP[ch];
+      const base = ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+      return /^[\x20-\x7E\u00A1-\u00FF]+$/.test(base) ? base : '';
+    });
 }
 function buildPdf(JsPDF, w, createdOn){
   const doc = new JsPDF({unit:'mm', format:'a4'});
@@ -2405,7 +2433,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-35';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-36';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -2603,7 +2631,8 @@ function start(){
   addEventListener('resize', () => { refit(); setTimeout(refit, 300); });
   if(screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(refit, 300));
   addEventListener('pageshow', ev => { refit(); if(ev.persisted && !hasToken()){ setSync('err', 'Nicht angemeldet · tippen'); renderLogin(); } });
-  document.addEventListener('visibilitychange', () => { if(!document.hidden) refit(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden){ refit(); newDay(); } });
+  addEventListener('focus', newDay); setInterval(newDay, 30000);
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitList);
   setupDictation();
   const back = configured && readAuthReturn();

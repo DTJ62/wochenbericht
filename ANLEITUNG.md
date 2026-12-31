@@ -79,9 +79,9 @@ Statt `….github.io/wochenbericht/` z. B. `https://wochenbericht.eure-domain.de
 - **Vorlagen**: im Formular mit **+ Neu** anlegen (Bereich und Kategorie werden aus dem Formular übernommen), mit **Vorlagen bearbeiten** ändern (Text antippen) oder löschen (× antippen). Bei Kategorien genauso.
 - **Tageszeile**: Beim Scrollen durch die Woche steht oben im Fenster immer der Tag mit Datum, zu dem die sichtbaren Einträge gehören.
 - **Desktopwebsite**: Ist diese Ansicht im Browser aktiv (oft bei Falt-Handys), stellt `fitScreen()` in `index.html` die normale Handygröße wieder her.
-- **Farben**: Blau = beruflich und heute, Grün = privat, Gelb = Hinweis, Hellblau = Bereich der Woche. Immer hell. Festgelegt am Anfang von `index.html` (`:root`).
+- **Farben**: Blau = beruflich und heute, Grün = privat, Grau = Fahrt, Gelb = Hinweis, Hellblau = Bereich der Woche. Immer hell. Festgelegt am Anfang von `index.html` (`:root`).
 - **iPhone**: Anmeldung per Weiterleitung statt Pop-up, Speichern über das Teilen-Menü (`IOS` in `index.html`).
-- **Datumshinweis**: Neue Einträge mit anderem Datum als heute werden vor dem Speichern bestätigt (`confirmDate()`). Farben: `--in…` und `--li…` in `index.html`.
+- **Datumshinweis**: Neue Einträge mit anderem Datum als heute werden vor dem Speichern bestätigt (`confirmDate()`).
 - **Hilfe**: das Fragezeichen oben rechts öffnet das Handbuch in der App, mit Suche. Inhalt: `hilfe.json`, Bilder: Ordner `hilfe/`.
 - **Dauer**: Schreibweisen für eineinhalb Stunden: `1,5`, `1:30`, `90m`, `1h30`. Leer = automatisch bis zum nächsten Eintrag.
 - **Uhrzeit (Ende)**: Statt der Dauer lässt sich das Ende eintragen. Das jeweils andere Feld ist dann gesperrt und zeigt den errechneten Wert. Zum Wechseln das ausgefüllte Feld leeren.
