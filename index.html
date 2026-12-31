@@ -4,35 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wochenbericht</title>
-<meta name="theme-color" content="#16204a">
+<meta name="theme-color" content="#f3f5f9">
 <meta name="description" content="Wochenbericht: berufliche und private Tätigkeiten erfassen, Bericht als PDF, Sicherung in Google Drive.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
+<meta name="apple-mobile-web-app-title" content="Wochenbericht">
+<meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Gestaltung: Terminkalender mit Fahrplan-Ziffern. Die Farben haben feste Aufgaben:
-   Blau = beruflich, Grün = privat, Gelb = heute, Tinte (--night) = die Woche. Eingabe hell auf hell, Woche auf Tinte mit Tagesblättern. */
-:root{--bg:#eaeef9;--surface:#ffffff;--ink:#16204a;--muted:#56608a;--line:#cdd5ec;--accent:#2450d8;--private:#0c7a50;--on-area:#ffffff;--danger:#c02a2a;
---night:#16204a;--night-ink:#ffffff;--night-muted:#b9c4ec;--night-line:#414d85;--sun:#ffc933;--sun-ink:#16204a;--day:#dbe3fb;--day-ink:#16204a;
---display:"Barlow Semi Condensed","Barlow","Segoe UI",system-ui,sans-serif;--body:"Barlow","Segoe UI",system-ui,-apple-system,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1226;--surface:#192145;--ink:#eceffb;--muted:#a3add0;--line:#333e6e;--accent:#8fabff;--private:#6fd3a0;--on-area:#0d1226;--danger:#ff9d94;--night:#070b1c;--night-line:#2b3563;--day:#2b3870;--day-ink:#eceffb}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1226;--surface:#192145;--ink:#eceffb;--muted:#a3add0;--line:#333e6e;--accent:#8fabff;--private:#6fd3a0;--on-area:#0d1226;--danger:#ff9d94;--night:#070b1c;--night-line:#2b3563;--day:#2b3870;--day-ink:#eceffb}
+/* Gestaltung: hell und ruhig wie die Bordmittel von iPhone und Windows. Weiße Flächen auf hellem Grau, der Bereich der Woche auf Himmelblau.
+   Blau = beruflich, heute und alles zum Antippen, Grün = privat, Bernstein = Hinweis. Knöpfe haben immer eine gefüllte Fläche (--tint). Bewusst ohne dunkle Fassung. */
+:root{color-scheme:only light;--bg:#f3f5f9;--surface:#ffffff;--ink:#15181e;--muted:#59616f;--line:#d9dee7;--accent:#0063e6;--private:#127a48;--on-area:#ffffff;--danger:#c5221f;
+--tint:#dce9fe;--tint-ink:#0052c2;--zone:#d9e9fd;--field:#f3f5f9;--note:#ffe3a3;--note-ink:#4a3200;--day:#eef4fe;
+--shadow:0 1px 2px rgba(20,40,80,.06),0 3px 12px rgba(20,40,80,.06);
+--display:"Inter",-apple-system,"Segoe UI",system-ui,sans-serif;--body:"Inter",-apple-system,"Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.4 var(--body)}
+/* iPhone: Statusleiste und Überziehen am Rand nehmen die Hintergrundfarbe von html an */
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+button{touch-action:manipulation}
+body{margin:0;min-height:100vh;min-height:100svh;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body)}
 main{max-width:720px;margin:0 auto;padding:0 16px 96px;display:flex;flex-direction:column;gap:20px}
+input,textarea{font-size:16px}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
 [data-area="b"]{--area:var(--accent)}
 [data-area="p"]{--area:var(--private)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
-.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:500}
+.card{background:var(--surface);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.btn{border:0;background:var(--tint);color:var(--tint-ink);border-radius:12px;padding:10px 16px;min-height:46px;font-weight:600}
 .btn.primary{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .note{color:var(--muted);font-size:15px;margin:0}
@@ -43,20 +47,19 @@ button{cursor:pointer}
 
 <style>
 .top{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto;padding:14px 16px 6px}
-.hero{background:var(--night);color:var(--night-ink);margin-bottom:18px}
-.hero :focus-visible,.weekzone :focus-visible{outline-color:var(--sun)}
-.brand{font:700 25px/1.1 var(--display);margin:0;flex:1}
-.sync{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:6px 4px;min-height:36px;font-size:14px;color:var(--night-muted);min-width:0;flex:0 1 auto}
+.hero{margin-bottom:8px}
+.brand{letter-spacing:-.02em;font:700 24px/1.15 var(--display);margin:0;flex:1}
+.sync{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:6px 4px;min-height:36px;font-size:14px;color:var(--muted);min-width:0;flex:0 1 auto}
 .top .brand{flex:1 0 auto}
-@media (max-width:480px){.brand{font-size:23px}.top{gap:8px}}
+@media (max-width:480px){.brand{font-size:21px}.top{gap:8px}}
 .sync span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sync .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-.sync[data-s="ok"] .dot{background:#4fd08c}
-.sync[data-s="busy"] .dot{background:var(--sun);animation:pulse 1s ease-in-out infinite alternate}
-.sync[data-s="err"]{background:var(--sun);color:var(--sun-ink);font-weight:600;border-radius:10px;padding:6px 12px}
-.sync[data-s="err"] .dot{background:var(--sun-ink)}
+.sync[data-s="ok"] .dot{background:#1fa35c}
+.sync[data-s="busy"] .dot{background:var(--accent);animation:pulse 1s ease-in-out infinite alternate}
+.sync[data-s="err"]{background:var(--note);color:var(--note-ink);font-weight:600;border-radius:10px;padding:6px 12px}
+.sync[data-s="err"] .dot{background:var(--note-ink)}
 @keyframes pulse{to{opacity:.25}}
-.gear,.help{order:3;width:46px;height:46px;border-radius:12px;border:1px solid var(--night-line);background:transparent;color:var(--night-ink);display:grid;place-items:center;flex:none;padding:0}
+.gear,.help{order:3;width:46px;height:46px;border-radius:50%;border:0;background:var(--tint);color:var(--tint-ink);display:grid;place-items:center;flex:none;padding:0}
 .help{font:700 24px/1 var(--display)}
 .top .sync{order:2}
 /* Schmale Handys: Sicherungsanzeige unter den Namen, damit neben ? und Zahnrad nichts abgeschnitten wird */
@@ -80,16 +83,15 @@ button{cursor:pointer}
 <style>
 .week{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;max-width:720px;margin:0 auto;padding:8px 16px 18px}
 .week .wk{grid-column:2;display:flex;align-items:center;gap:10px}
-.week .nav,.week .today{height:58px;border-radius:14px;border:1px solid var(--night-line);background:color-mix(in srgb,var(--night-ink) 9%,transparent);color:var(--night-ink)}
-.week .nav{width:58px;display:grid;place-items:center;flex:none;padding:0}
+.week .nav,.week .today{height:56px;border-radius:16px;border:0;background:var(--accent);color:#fff}
+.week .nav{width:56px;display:grid;place-items:center;flex:none;padding:0}
 .week .nav svg{width:30px;height:30px}
-.week .label{width:168px;text-align:center;white-space:nowrap}
-.week .kw{font:700 27px/1.1 var(--display);font-variant-numeric:tabular-nums}
-.week .range{font-size:15px;color:var(--night-muted);font-variant-numeric:tabular-nums}
-.week .today{min-width:86px;padding:0 16px;justify-self:end;font:700 20px/1 var(--display)}
-.week .today:disabled{opacity:1;color:var(--night-muted);background:none}
-.week .today:not(:disabled){background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
-@media (max-width:520px){.week{grid-template-columns:1fr auto;gap:6px;padding:8px 16px 16px}.week .wk{grid-column:1;gap:4px}.week .label{flex:1;width:auto;min-width:122px}.week .kw{font-size:23px}.week .range{font-size:14px}.week .nav,.week .today{height:54px}.week .nav{width:50px}.week .today{min-width:62px;padding:0 8px;font-size:18px}}
+.week .label{width:176px;text-align:center;white-space:nowrap}
+.week .kw{letter-spacing:-.02em;font:700 24px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.week .range{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.week .today{min-width:86px;padding:0 16px;justify-self:end;font:600 17px/1 var(--display)}
+.week .today:disabled{opacity:1;color:var(--tint-ink);background:var(--tint)}
+@media (max-width:520px){.week{grid-template-columns:1fr auto;gap:6px;padding:8px 16px 16px}.week .wk{grid-column:1;gap:4px}.week .label{flex:1;width:auto;min-width:122px}.week .kw{font-size:19px}.week .range{font-size:13px}.week .nav,.week .today{height:54px}.week .nav{width:50px}.week .today{min-width:62px;padding:0 9px;font-size:16px}}
 @media (max-width:359px){.week{gap:4px;padding-inline:12px}.week .wk{gap:2px}.week .nav{width:46px}}
 </style>
 <section class="week" aria-label="Woche wählen">
@@ -132,35 +134,41 @@ button{cursor:pointer}
 
 
 <style>
-.out h2{font:700 21px/1.2 var(--display);margin:0}
+.out h2{letter-spacing:-.01em;font:650 19px/1.25 var(--display);margin:0}
 .form{display:flex;flex-direction:column;gap:12px}
-#form-title{font:700 26px/1.1 var(--display);margin:0 2px}
-.sec{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px}
-.sec h3{margin:0 0 12px;font:700 20px/1.2 var(--display)}
+#form-title,.weekzone h2{letter-spacing:-.02em;font:700 25px/1.2 var(--display);margin:0 4px}
+.sec{background:var(--surface);border-radius:18px;padding:16px 18px 18px;box-shadow:var(--shadow)}
+.sec h3{margin:0 0 12px;letter-spacing:-.01em;font:650 18px/1.25 var(--display)}
 .sec h3 label{font:inherit;color:inherit}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
 .sec-head h3{margin:0}
 #f-day{font-weight:600;color:var(--muted)}
-#f-day.other{background:var(--sun);color:var(--sun-ink);border-radius:8px;padding:2px 10px}
+#f-day.other{background:var(--note);color:var(--note-ink);border-radius:8px;padding:2px 10px}
 .when{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:10px}
 #form .when .field{min-width:0}
+/* iPhone: Datums- und Zeitfelder sonst zu breit, mittig und ohne Hinweis, wenn sie leer sind */
+.ios input[type=date],.ios input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:50px;line-height:28px;text-align:left}
+.ios input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.3em}
+.ios .when .field{position:relative}
+.ios .when input.leer{color:transparent;-webkit-text-fill-color:transparent}
+.ios .when .field:has(input.leer)::after{content:"--:--";position:absolute;left:11px;bottom:0;line-height:50px;color:var(--muted);font-weight:500;white-space:nowrap;pointer-events:none}
 .when input{font-weight:600;font-variant-numeric:tabular-nums}
 .areas{display:flex;gap:10px;margin-bottom:14px}
 .areas .seg{flex:1}
-.areas .seg button{flex:1;min-height:52px;font:700 20px/1 var(--display);color:var(--area)}
+.areas .seg button{flex:1;min-height:48px;font:600 17px/1 var(--display);color:var(--area)}
 .areas .seg button[aria-pressed="true"]{color:var(--on-area)}
-.areas .trip{min-height:54px;padding:0 20px;font:700 20px/1 var(--display)}
+.areas .trip{min-height:56px;padding:0 20px;font:600 17px/1 var(--display)}
 @media (max-width:560px){.when{grid-template-columns:repeat(3,1fr);gap:10px 8px}.when .field:first-child{grid-column:1/-1}#form .when input{padding-inline:9px}.sec{padding:12px 12px 14px}.areas .trip{padding:0 14px}}
 @media (max-width:400px){.when input[type=time]::-webkit-calendar-picker-indicator{display:none}}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
-.seg button{border:0;background:transparent;padding:9px 14px;min-height:42px;font-weight:500;color:var(--muted)}
+.seg{display:inline-flex;gap:4px;border-radius:14px;padding:4px;background:#e6eaf1}
+.seg button{border:0;border-radius:11px;background:transparent;padding:9px 14px;min-height:42px;font-weight:500;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--area,var(--ink));color:var(--on-area,var(--surface));font-weight:600}
 .seg.neutral button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid transparent;background:color-mix(in srgb,var(--area,var(--accent)) 11%,var(--surface));color:var(--ink);border-radius:10px;padding:8px 13px;min-height:42px;font-size:16px;font-weight:500}
-.chip.tpl{background:var(--surface);border-color:var(--line);text-align:left}
-.chip.tpl[data-area]:not(.del)::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--area);margin-right:8px}
+.chip{border:1px solid transparent;background:color-mix(in srgb,var(--area,var(--accent)) 14%,var(--surface));color:var(--ink);border-radius:12px;padding:8px 14px;min-height:42px;font-size:15px;font-weight:500}
+.chip.tpl{background:#e9ecf2;text-align:left}
+.chip.tpl[data-area]:not(.del)::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--area);margin-right:8px}
 .chip[aria-pressed="true"]{background:var(--area,var(--accent));border-color:transparent;color:var(--on-area);font-weight:600}
 .chip.ghost{border:1px dashed var(--muted);background:none;color:var(--muted)}
 .chip.del{display:inline-flex;align-items:stretch;padding:0}
@@ -172,21 +180,21 @@ button{cursor:pointer}
 .chip.del.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 #chips .chip,#tpl-chips .chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .chip.lift{position:relative;z-index:5;background:var(--surface);color:var(--ink);border-color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:grabbing}
-.linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.linkbtn{border:0;background:none;padding:8px 2px;color:var(--tint-ink);font-size:15px;font-weight:500}
 .field{display:flex;flex-direction:column;gap:5px;flex:1;min-width:130px}
 .field input:disabled{background:transparent;border-style:dashed;color:var(--muted);-webkit-text-fill-color:var(--muted);opacity:1;cursor:not-allowed}
-.field label{font-size:15px;color:var(--muted);font-weight:500}
-.field input,.field textarea,#f-newcat,#f-newtpl{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px;min-height:50px;width:100%}
+.field label{font-size:14px;color:var(--muted);font-weight:500}
+.field input,.field textarea,#f-newcat,#f-newtpl{border:1px solid var(--line);border-radius:12px;background:var(--field);padding:10px 12px;min-height:50px;width:100%}
 .textwrap{position:relative}
 .textwrap textarea{min-height:92px;resize:vertical;padding-right:56px;display:block}
-.mic{position:absolute;right:8px;bottom:8px;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--area);display:grid;place-items:center}
+.mic{position:absolute;right:8px;bottom:8px;width:46px;height:46px;border-radius:50%;border:0;background:var(--area);color:#fff;display:grid;place-items:center}
 .mic[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
 .partial{color:var(--muted);font-style:italic;font-size:14px;min-height:0}
 .err{color:var(--danger);font-size:14px;margin:0}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 .actions .primary{flex:1;min-width:180px}
-#btn-save{min-height:58px;border-radius:14px;font:700 21px/1 var(--display)}
-#btn-save:disabled{opacity:1;background:var(--line);color:var(--muted)}
+#btn-save{min-height:56px;border-radius:16px;font:600 18px/1 var(--display)}
+#btn-save:disabled{opacity:1;background:#dde2ea;color:var(--muted)}
 </style>
 <section class="form" id="form" data-area="b" aria-labelledby="form-title">
   <h2 id="form-title">Neue Tätigkeit</h2>
@@ -258,39 +266,42 @@ button{cursor:pointer}
 </section>
 
 <style>
-.weekzone{background:var(--night);color:var(--night-ink);margin:10px -16px 0;padding:20px 16px 16px;border-radius:22px;display:flex;flex-direction:column;gap:12px}
+.weekzone{background:var(--zone);margin:10px -16px 0;padding:20px 16px 16px;border-radius:22px;display:flex;flex-direction:column;gap:12px}
 @media (max-width:759px){.weekzone{border-radius:0;padding:20px 12px 16px}}
-.weekzone h2{font:700 26px/1.1 var(--display);margin:0 2px}
-.weekzone .seg{border-color:var(--night-line);background:none}
-.weekzone .seg button{color:var(--night-muted);min-height:46px}
-.weekzone .seg button[aria-pressed="true"]{background:var(--night-ink);color:#16204a}
-.weekzone .count,.weekzone .sample,.weekzone .sample .linkbtn{color:var(--night-muted)}
-.weekzone #hints{color:#ffb9b1}
+.weekzone .seg{background:#bfd7f8}
+.weekzone .seg button{color:#173a6b;min-height:42px}
+.weekzone .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,40,80,.2)}
+.weekzone .count,.weekzone .sample,.weekzone #work .note{color:#40506a}
+.weekzone #hints{color:#a81512}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .count{font-size:15px;font-variant-numeric:tabular-nums}
-.sample{border:1px dashed var(--night-line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
-#list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border-radius:14px;scroll-padding-top:52px;scrollbar-width:thin;scrollbar-color:var(--night-muted) transparent}
-#list>.day{flex:none;background:var(--surface);color:var(--ink);border-radius:14px;overflow:clip}
+.sample{border:1px dashed #8fb2e2;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+#list{display:flex;flex-direction:column;gap:14px;position:relative;overflow-y:auto;border-radius:18px;scroll-padding-top:52px;scrollbar-width:thin;scrollbar-color:#7fa4d8 transparent}
+#list>.day{flex:none;background:var(--surface);color:var(--ink);border-radius:18px;overflow:clip}
 /* Tageszeile bleibt oben im Fenster stehen, bis der nächste Tag sie ablöst */
-.day h3{display:flex;align-items:center;gap:0 8px;margin:0;padding:7px 14px;min-height:50px;font:700 21px/1.1 var(--display);position:sticky;top:0;z-index:2;background:var(--day);color:var(--day-ink)}
-.day h3::before{content:attr(data-n);font-size:32px;line-height:1;font-variant-numeric:tabular-nums;min-width:40px}
+.day h3{display:flex;align-items:center;gap:0 9px;margin:0;padding:6px 14px;min-height:52px;letter-spacing:-.01em;font:650 18px/1.15 var(--display);position:sticky;top:0;z-index:2;background:var(--day);border-bottom:1px solid var(--line)}
+.day h3::before{content:attr(data-n);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface);color:var(--accent);font-size:20px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .day h3 .d{font:500 15px var(--body);font-variant-numeric:tabular-nums;opacity:.85}
-.day h3:has(.now){background:var(--sun);color:var(--sun-ink)}
-.day h3 .now{font:700 15px/1.3 var(--body);background:var(--sun-ink);color:var(--sun);border-radius:7px;padding:1px 8px}
+.day h3:has(.now){background:#c4dcff}
+.day h3:has(.now)::before{background:var(--accent);color:#fff}
+.day h3 .now{font:600 14px/1.4 var(--body);background:var(--accent);color:#fff;border-radius:7px;padding:1px 8px}
 .day .none{color:var(--muted);font-size:15px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
 .entries{display:flex;flex-direction:column;list-style:none;margin:0;padding:0}
-.entry{--t:60px;position:relative;padding:11px 14px 9px calc(var(--t) + 38px);display:flex;flex-direction:column;gap:5px}
+.entry{--t:58px;position:relative;padding:9px 104px 9px calc(var(--t) + 38px);display:flex;flex-direction:column;gap:4px;min-height:62px}
 .entries>li+li:not(.gap){border-top:1px solid var(--line)}
-.entry::before{content:"";position:absolute;left:calc(var(--t) + 20px);top:12px;bottom:12px;width:6px;border-radius:3px;background:var(--area)}
+.entry::before{content:"";position:absolute;left:calc(var(--t) + 20px);top:11px;bottom:11px;width:5px;border-radius:3px;background:var(--area)}
 .entry .txt{margin:0;font-weight:500;overflow-wrap:anywhere;white-space:pre-wrap}
-.entry .tm{position:absolute;left:14px;top:11px;width:var(--t);font:700 20px/1.2 var(--display);font-variant-numeric:tabular-nums;white-space:normal}
+.entry .tm{position:absolute;left:14px;top:10px;width:var(--t);font:600 16px/1.4 var(--display);font-variant-numeric:tabular-nums;white-space:normal}
 .entry .dur.auto::after{content:" (auto)";opacity:.7}
-.entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
+.entry .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
 .pill{color:var(--area);background:color-mix(in srgb,var(--area) 13%,transparent);border-radius:7px;padding:1px 8px;font-weight:600}
 .entry .dur{font-variant-numeric:tabular-nums}
 .entry .tag{border:1px solid var(--line);border-radius:7px;padding:1px 8px}
-.entry .acts{margin-left:auto;display:flex;gap:12px}
-.entry .acts button{border:0;background:none;padding:6px 0;font-size:15px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.entry .acts{position:absolute;right:12px;top:0;bottom:0;display:flex;gap:6px;align-items:center}
+.entry .acts button{border:0;width:42px;height:42px;border-radius:50%;padding:0;background:var(--tint);color:var(--tint-ink);display:flex;align-items:center;justify-content:center;font-size:0;line-height:0}
+.entry .acts button::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13 7l4 4'/%3E%3C/svg%3E")}
+.entry .acts button+button{background:#fbe3e2;color:var(--danger)}
+.entry .acts button+button::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E")}
 </style>
 <section class="weekzone" aria-labelledby="list-title">
   <h2 id="list-title">Einträge der Woche</h2>
@@ -303,7 +314,7 @@ button{cursor:pointer}
     </div>
     <span class="count" id="count"></span>
   </div>
-  <style>.trip{border-radius:12px;background:var(--surface);border-color:var(--line)}.trip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}#work{padding:0 2px;background:none;border:0;border-radius:0;color:inherit;font-variant-numeric:tabular-nums}#work .note{color:var(--night-muted)}#work table{width:100%;border-collapse:collapse;margin-bottom:6px}#work th,#work td{text-align:left;padding:5px 0}#work tr+tr{border-top:1px solid var(--night-line)}#work th{font-size:15px;color:var(--night-muted);font-weight:500}#work .n{text-align:right;padding-left:10px;white-space:nowrap}#work td.n{font:700 20px/1.2 var(--display)}#work tr:nth-child(2) td{font-weight:600}#work tr:nth-child(2) td.n{font-size:28px}</style>
+  <style>.trip{border-radius:14px;background:var(--tint);color:var(--tint-ink)}.trip[aria-pressed="true"]{background:var(--ink);color:var(--surface)}#work{padding:0;background:none;box-shadow:none;border-radius:0;font-variant-numeric:tabular-nums}#work table{display:block;margin-bottom:8px}#work tbody,#work table{border:0}#work table{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#work tr{display:flex;flex-direction:column;background:var(--surface);border-radius:16px;padding:11px 14px;min-width:0}#work tr:first-child{display:none}#work td{padding:0;font-size:14px;color:var(--muted)}#work td.n{font:700 21px/1.3 var(--display);letter-spacing:-.02em;color:var(--accent);white-space:nowrap}#work tr:nth-child(4) td.n{color:var(--private)}#work td.n:last-child{font:500 14px/1.4 var(--body);letter-spacing:0;color:var(--muted)}#work td.n:last-child::before{content:"Ø "}#work tr:nth-child(4) td.n:last-child{display:none}@media (max-width:480px){#work table{gap:6px}#work tr{padding:9px 9px;border-radius:14px}#work td,#work td.n:last-child{font-size:12.5px}#work td.n{font-size:17px}}</style>
   <div class="card" id="work" hidden></div>
   <div class="sample" id="sample-banner" hidden>
     <span>Beispieldaten. Sie verschwinden mit Deinem ersten Eintrag.</span>
@@ -346,7 +357,7 @@ button{cursor:pointer}
 
   <hr class="sep">
   <h2>Als App installieren</h2>
-  <p class="note" id="inst-note"><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. <b>iPhone (Safari):</b> Teilen-Symbol → „Zum Home-Bildschirm“. <b>PC (Chrome oder Edge):</b> Installieren-Symbol rechts in der Adressleiste. Danach startet die App mit eigenem Symbol und Fenster.</p>
+  <p class="note" id="inst-note"><b>Android (Chrome):</b> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. <b>iPhone (Safari):</b> Teilen-Symbol (je nach iOS hinter •••) → „Zum Home-Bildschirm“. <b>PC (Chrome oder Edge):</b> Installieren-Symbol rechts in der Adressleiste. Danach startet die App mit eigenem Symbol und Fenster.</p>
   <div class="actions">
     <button class="btn" id="btn-install" type="button" hidden>App installieren</button>
   </div>
@@ -482,7 +493,7 @@ button{cursor:pointer}
       <a class="btn" id="mb-open" href="mailto:" style="text-decoration:none;display:inline-flex;align-items:center">2. E-Mail-App öffnen</a>
       <button class="btn" id="mb-copy" type="button">Mail-Text kopieren</button>
     </div>
-    <textarea id="mb-text" readonly hidden aria-label="Mail-Text" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font-size:14px"></textarea>
+    <textarea id="mb-text" readonly hidden aria-label="Mail-Text" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font-size:16px"></textarea>
     <p class="note" id="mb-note"></p>
     <strong id="mb-b" hidden>Weg B · PDF hängt an, Empfänger selbst eintragen</strong>
     <p class="note" id="mb-b-note" hidden></p>
@@ -494,19 +505,19 @@ button{cursor:pointer}
 <style>
 .toast{z-index:30}
 .day h3>*{white-space:nowrap}
-@media (max-width:480px){.day h3{display:grid;grid-template-columns:auto auto auto 1fr;gap:0 8px}.day h3::before{grid-area:1/1/3/2;font-size:36px;min-width:40px}.day h3 .now{grid-area:1/3}.day h3 .d{grid-area:2/2/3/4;font-size:14px;line-height:1.2}.day h3 .linkbtn{grid-area:1/4/3/5}#work tr:nth-child(2) td.n{font-size:24px}#work .n{padding-left:8px}}
-@media (max-width:389px){.day h3{padding-inline:12px;font-size:19px}.day h3 .linkbtn{font-size:14px}.entry{--t:54px}.entry .tm{font-size:18px}.gap{padding-left:92px}#work tr:nth-child(2) td.n{font-size:23px}#work th{font-size:14px;white-space:nowrap}}
-.day h3 .linkbtn{margin-left:auto;font:500 15px var(--body);padding:6px 0;color:inherit}
+@media (max-width:480px){.day h3{display:grid;grid-template-columns:auto auto auto 1fr;padding-inline:12px;font-size:17px}.day h3::before{grid-area:1/1/3/2}.day h3 .now{grid-area:1/3;font-size:13px}.day h3 .d{grid-area:2/2/3/4;font-size:13px;line-height:1.2}.day h3 .linkbtn{grid-area:1/4/3/5}.entry{--t:52px;padding:9px 100px 9px 80px}.entry .tm{left:12px;font-size:15px}.entry::before{left:66px}.entry .acts{right:10px;gap:4px}.gap{padding-left:80px}.weekzone .seg{display:flex;width:100%}.weekzone .seg button{flex:1;padding-inline:6px}}
+@media (max-width:389px){.day h3{font-size:15.5px;gap:0 6px;padding-inline:9px}.day h3::before{width:34px;height:34px;font-size:17px}.day h3 .linkbtn{font-size:12.5px;padding:8px 7px}.day h3 .now{grid-area:2/3;font-size:12px;padding:0 6px}.day h3 .d{grid-area:2/2}.day h3{grid-template-columns:auto auto auto minmax(0,1fr)}.day h3 .linkbtn{justify-self:end}.entry{padding-right:92px}.entry .acts button{width:38px;height:38px}}
+.day h3 .linkbtn{margin-left:auto;font:600 14px var(--body);padding:8px 12px;border-radius:10px;background:var(--surface);color:var(--tint-ink)}
 .none .linkbtn{display:block;padding:6px 0 0}
-.gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--surface));padding:5px 14px 5px 98px}
+.gap{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--surface));padding:3px 14px 3px 96px}
 .gap .linkbtn{color:inherit;font-size:15px;font-weight:600;padding:4px 0}
-.cd-date{margin:0;padding:12px 14px;border-radius:12px;background:var(--sun);color:var(--sun-ink);font:700 23px/1.25 var(--display)}
+.cd-date{margin:0;padding:12px 14px;border-radius:12px;background:var(--note);color:var(--note-ink);font:650 20px/1.3 var(--display)}
 .cd-date small{display:block;font:400 15px var(--body)}
 .cd-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #dlg .actions[hidden]{display:none}
 #dlg .week{display:flex;justify-content:center;padding:0;gap:10px;margin:0}
 #dlg .week .label{flex:0 1 190px}
-#dlg .week .nav{color:var(--ink);background:var(--bg);border-color:var(--line);font:700 26px/1 var(--display);height:50px;width:50px}
+#dlg .week .nav{font:600 26px/1 var(--display);height:50px;width:50px}
 #dlg-body{display:flex;flex-direction:column;gap:12px}
 #dlg table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 #dlg th,#dlg td{text-align:left;padding:6px 0;border-bottom:1px solid var(--line);font-weight:inherit}
@@ -541,6 +552,8 @@ for(const s of document.styleSheets){
   let rules = []; try{ rules = s.cssRules; }catch(e){ continue; }
   for(const r of rules){ const m = r.media && /max-width:\s*(\d+)px/.exec(r.media.mediaText); if(m) widthRules.push({rule:r, max:+m[1], text:r.media.mediaText}); }
 }
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if(IOS) document.documentElement.classList.add('ios');
 function fitScreen(){
   const layout = document.documentElement.clientWidth, real = Math.min(screen.width || Infinity, window.outerWidth || Infinity);
   const shrunk = /Google/.test(navigator.vendor) && matchMedia('(pointer:coarse)').matches && real >= 200 && layout > real * 1.05;
@@ -1035,6 +1048,7 @@ function endSpan(){
   return (toMin(e) - toMin(t) + 1440) % 1440;
 }
 function renderEnd(){
+  for(const id of ['f-time', 'f-end']) $(id).classList.toggle('leer', !$(id).value);
   const t = $('f-time').value, E = $('f-end'), D = $('f-dur');
   let next = false;
   if(durMode === 'end'){
@@ -1182,17 +1196,17 @@ function monthPdf(m){
   if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
   const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), P = store.profile || {}, n = m.rows.length;
   let y = 46;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(22, 32, 74); doc.text(pdfSafe('Monatsübersicht ' + m.name), 18, 24);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(86, 96, 138);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(21, 24, 30); doc.text(pdfSafe('Monatsübersicht ' + m.name), 18, 24);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(89, 97, 111);
   doc.text(pdfSafe([P.name, P.org].filter(Boolean).join('  |  ') || 'Wochenbericht'), 18, 31);
   const line = (cells, bold) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(22, 32, 74);
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(10.5); doc.setTextColor(21, 24, 30);
     cells.forEach((c, i) => doc.text(pdfSafe(c), [18, 92, 120, 158, 192][i], y, i ? {align:'right'} : undefined));
-    doc.setDrawColor(205, 213, 236); doc.setLineWidth(0.3); doc.line(18, y + 2.8, 192, y + 2.8); y += 8.5;
+    doc.setDrawColor(217, 222, 231); doc.setLineWidth(0.3); doc.line(18, y + 2.8, 192, y + 2.8); y += 8.5;
   };
   line(['Woche','Arbeitstage','Arbeitszeit','Fahrzeit beruflich','Fahrzeit privat'], true);
   m.rows.forEach((r, i) => line(r, i >= n - 2));
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(86, 96, 138);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(89, 97, 111);
   doc.text(pdfSafe('Zeiten in Stunden:Minuten. Arbeitszeit ohne Fahrten. Als Arbeitstag zählt jeder Tag mit beruflichen Zeiten. Erstellt am ' + fmtLong(today()) + '.'), 18, y + 3);
   downloads.save({filename:'Monatsuebersicht_' + m.ym + '.pdf', data:doc.output('blob')}).then(() => toast('PDF gespeichert.'), saveError);
 }
@@ -1263,13 +1277,10 @@ function renderWork(){
   box.replaceChildren(el('table', null,
     el('tr', null, el('th', {text:w.days === 1 ? '1 Arbeitstag' : w.days + ' Arbeitstage'}), el('th', {class:'n', text:'Woche'}), el('th', {class:'n', text:'Ø pro Tag'})),
     row('Arbeitszeit', w.work, true), row('Fahrzeit beruflich', w.trip, true), row('Fahrzeit privat', w.priv, false)),
-    el('div', {class:'note', text:(w.open ? (w.open === 1 ? '1 beruflicher Eintrag' : w.open + ' berufliche Einträge') + ' ohne Dauer, nicht mitgezählt. ' : '') + 'Nur für Dich, nicht im Bericht.'}));
+    el('div', {class:'note', text:(w.days === 1 ? '1 Arbeitstag. ' : w.days ? w.days + ' Arbeitstage. ' : '') + (w.open ? (w.open === 1 ? '1 beruflicher Eintrag' : w.open + ' berufliche Einträge') + ' ohne Dauer, nicht mitgezählt. ' : '') + 'Nur für Dich, nicht im Bericht.'}));
 }
-/* Fensterhöhe so wählen, dass Filter, Summen und Tage zusammen auf den Bildschirm passen */
-function fitList(){
-  const l = $('list'), top = (l.getBoundingClientRect().top - l.parentElement.getBoundingClientRect().top) / uiZoom;
-  l.style.maxHeight = Math.max(260, Math.floor(document.documentElement.clientHeight / uiZoom - top - 24)) + 'px';
-}
+/* Die Übersicht darf fast den ganzen Bildschirm füllen; ein schmaler Rand bleibt, um die Seite weiterzuschieben */
+function fitList(){ $('list').style.maxHeight = Math.max(320, Math.floor(document.documentElement.clientHeight / uiZoom - 44)) + 'px'; }
 let listView = '', listGoal = null;
 function placeList(keep){
   fitList();
@@ -1313,8 +1324,8 @@ function entryNode(e){
     isTrip(e) && !/^(transit|fahrt)/i.test(e.cat || '') ? el('span', {class:'tag', text:'Fahrt'}) : null,
     e.sample ? el('span', {class:'tag', text:'Beispiel'}) : null,
     e.sample ? null : el('span', {class:'acts'},
-      el('button', {type:'button', onclick:() => startEdit(e.id)}, 'Bearbeiten'),
-      el('button', {type:'button', onclick:() => removeEntry(e.id)}, 'Löschen'))
+      el('button', {type:'button', title:'Bearbeiten', onclick:() => startEdit(e.id)}, 'Bearbeiten'),
+      el('button', {type:'button', title:'Löschen', onclick:() => removeEntry(e.id)}, 'Löschen'))
   );
   const tm = e.time ? el('span', {class:'tm', text: e.end ? e.time + '–' + e.end : e.time}) : null;
   return el('li', {class:'entry', 'data-area':e.area}, (e.text || tm) ? el('p', {class:'txt'}, tm, e.text || '') : null, meta);
@@ -1477,7 +1488,7 @@ function pdfSafe(s){
 function buildPdf(JsPDF, w, createdOn){
   const doc = new JsPDF({unit:'mm', format:'a4'});
   const W = 210, H = 297, M = 18, LEFT = 40, DURW = 22;
-  const INK = [22,32,74], MUTED = [86,96,138], LINE = [205,213,236], COL = {b:[36,80,216], p:[12,122,80]};
+  const INK = [21,24,30], MUTED = [89,97,111], LINE = [217,222,231], COL = {b:[0,99,230], p:[18,122,72]};
   const textW = W - 2*M - LEFT - DURW;
   let y = M;
   const need = h => { if(y + h > H - M - 8){ doc.addPage(); y = M; } };
@@ -1567,12 +1578,23 @@ function buildPdf(JsPDF, w, createdOn){
 /* ---------- Dateien speichern (normaler Browser-Download) ---------- */
 const downloads = {save: ({filename, data}) => new Promise(resolve => {
   const blob = data instanceof Blob ? data : new Blob([data], {type: /\.pdf$/.test(filename) ? 'application/pdf' : 'application/json'});
+  const viaLink = () => resolve(saveLink(filename, blob));
+  /* iPhone: Vom Startbildschirm aus gibt es keinen Download-Ordner. Das Teilen-Menü bietet „In Dateien sichern“, Mail und Drucken. */
+  if(IOS){
+    try{
+      const file = new File([blob], filename, {type:blob.type});
+      if(navigator.canShare && navigator.canShare({files:[file]})) return void navigator.share({files:[file]}).then(() => resolve({status:'shared'}), e => { if(!e || e.name !== 'AbortError') viaLink(); });
+    }catch(e){}
+  }
+  viaLink();
+})};
+function saveLink(filename, blob){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = filename;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 15000);
-  resolve({status:'saved'});
-})};
+  return {status:'saved'};
+}
 function saveError(){ toast('Speichern hat nicht geklappt. Nutze „Als Text kopieren“.'); }
 function savePdf(){
   if(!(window.jspdf && window.jspdf.jsPDF)) return toast('PDF-Baustein nicht geladen. Bitte mit Internet neu öffnen.');
@@ -1580,7 +1602,7 @@ function savePdf(){
   let blob;
   try{ blob = buildPdf(window.jspdf.jsPDF, w, fmtLong(today())).output('blob'); }
   catch(e){ return toast('PDF konnte nicht erzeugt werden.'); }
-  downloads.save({filename:pdfName(w), data:blob}).then(() => toast('PDF gespeichert (Download-Ordner).'), saveError);
+  downloads.save({filename:pdfName(w), data:blob}).then(() => toast(IOS ? 'PDF übergeben.' : 'PDF gespeichert (Download-Ordner).'), saveError);
 }
 
 /* ---------- Vorschau, Teilen, E-Mail ---------- */
@@ -1810,7 +1832,7 @@ function readAuthReturn(){
   history.replaceState(null, '', location.pathname);
   const a = JSON.parse(ssGet(AUTO) || '{}');
   ssSet(AUTO, JSON.stringify({at:a.at || Date.now()}));
-  if(!a.state || a.state !== h.get('state') || h.has('error')){ autoFailed = true; return false; }
+  if(!a.state || a.state !== h.get('state') || h.has('error')){ autoFailed = true; if(a.hand) setTimeout(() => toast(h.get('error') === 'access_denied' ? 'Anmeldung abgebrochen oder Konto nicht freigeschaltet.' : 'Anmeldung nicht möglich. Bitte noch einmal tippen.'), 600); return false; }
   onToken({access_token:h.get('access_token'), expires_in:h.get('expires_in')});
   return true;
 }
@@ -1983,13 +2005,20 @@ async function autoLogin(){
   if(a.at && Date.now() - a.at < 60000) return false;
   try{ const r = await fetch('sw.js?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return false; }catch(e){ return false; }
   if(hasToken() || formBusy() || Date.now() - authOpen < 120000) return false;
-  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
-  if(!ssSet(AUTO, JSON.stringify({state, at:Date.now()}))) return false;
-  cache();
-  ssSet(VIEW, JSON.stringify({at:Date.now(), weekStart, filter, date:draft.date, area:draft.area}));
   setSync('busy', 'Anmeldung …');
-  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({client_id:CLIENT_ID, redirect_uri:appUrl(), response_type:'token',
-    scope:SCOPE, prompt:'none', login_hint:last, state}));
+  return goAuth('none', last);
+}
+/* Zu Google und zurück in dieselbe Seite. Auf dem iPhone auch für die Anmeldung von Hand:
+   In einer App vom Startbildschirm kommt das Pop-up von Google oft nicht zurück. */
+function goAuth(prompt, hint){
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  if(!ssSet(AUTO, JSON.stringify({state, at:Date.now(), hand:prompt !== 'none'}))) return false;
+  cache(); readFields();
+  ssSet(VIEW, JSON.stringify({at:Date.now(), weekStart, filter, date:draft.date, area:draft.area, draft:prompt !== 'none' ? draft : null}));
+  const q = {client_id:CLIENT_ID, redirect_uri:appUrl(), response_type:'token', scope:SCOPE, state};
+  if(prompt) q.prompt = prompt;
+  if(hint) q.login_hint = hint;
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams(q));
   return true;
 }
 
@@ -2028,6 +2057,12 @@ function loadGis(){
 }
 function signIn(force){
   if(!configured){ toast('Die App ist noch nicht eingerichtet (config.js).'); return; }
+  if(IOS){
+    if(!navigator.onLine){ toast('Keine Internetverbindung. Die Anmeldung braucht Internet.'); return; }
+    const acct = wantedAcct();
+    setSync('busy', 'Anmeldung …');
+    if(goAuth(force || !acct ? 'select_account' : '', force ? '' : acct || '')) return;
+  }
   if(!tokenClient){
     if(!navigator.onLine){ toast('Keine Internetverbindung. Die Anmeldung braucht Internet.'); return; }
     toast('Verbindung zu Google wird aufgebaut. Bitte gleich noch einmal tippen.');
@@ -2359,7 +2394,7 @@ if('serviceWorker' in navigator && window.isSecureContext && location.protocol !
 }
 
 /* ---------- Version: beim Start und beim Zurückkehren direkt am Server prüfen ---------- */
-const APP_VERSION = 'wb-28';   /* immer gleich wie VERSION in sw.js */
+const APP_VERSION = 'wb-29';   /* immer gleich wie VERSION in sw.js */
 let updateSeen = false;
 async function checkVersion(manual){
   try{
@@ -2384,11 +2419,10 @@ async function loadUpdate(){
   try{ await fetch('./', {cache:'reload'}); await fetch('index.html', {cache:'reload'}); }catch(e){}
   location.reload();
 }
-if(window.matchMedia && matchMedia('(display-mode: standalone)').matches) $('inst-note').textContent = 'Die App läuft bereits als installierte App.';
+if(navigator.standalone || window.matchMedia && matchMedia('(display-mode: standalone)').matches) $('inst-note').textContent = 'Die App läuft bereits als installierte App.';
 
 /* ---------- Diktat (Spracherkennung des Browsers) ---------- */
 /* Auf iPhone und iPad hängt die Spracherkennung des Browsers. Dort diktiert die Tastatur zuverlässig. */
-const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const SR = IOS ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
 let rec = null, recOn = false, recEnd = null, recWatch = 0;
 function setupDictation(){
@@ -2471,11 +2505,12 @@ function start(){
   /* Nach der automatischen Anmeldung dieselbe Woche, denselben Tag und Filter zeigen wie davor */
   try{
     const v = JSON.parse(ssGet(VIEW) || 'null'); ssSet(VIEW, null);
-    if(v && Date.now() - v.at < 120000){
+    if(v && Date.now() - v.at < (v.draft ? 900000 : 120000)){
       if(validDate(String(v.weekStart))) weekStart = mondayOf(v.weekStart);
       if(['all','b','p','f'].includes(v.filter)) filter = v.filter;
       if(validDate(String(v.date))) draft.date = v.date;
       if(v.area === 'b' || v.area === 'p') draft.area = v.area;
+      if(v.draft && typeof v.draft.text === 'string') draft = {...draft, ...v.draft};
     }
   }catch(e){}
   fillFields(); renderAll();
@@ -2552,7 +2587,7 @@ function start(){
   const refit = () => { fitScreen(); fitList(); };
   addEventListener('resize', () => { refit(); setTimeout(refit, 300); });
   if(screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(refit, 300));
-  addEventListener('pageshow', refit);
+  addEventListener('pageshow', ev => { refit(); if(ev.persisted && !hasToken()){ setSync('err', 'Nicht angemeldet · tippen'); renderLogin(); } });
   document.addEventListener('visibilitychange', () => { if(!document.hidden) refit(); });
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitList);
   setupDictation();
